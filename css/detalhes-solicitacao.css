@@ -2714,3 +2714,6 @@
 
 /* Recibos: impedir que as regras de display dos botões anulem hidden. */
 #emitir-recibo-agendada[hidden], #emitir-recibo-concluida[hidden], #recibos-os-card[hidden] { display: none !important; }
+
+.action-button--recibo { color:#dd9a17; background-color:#0d3861; border:1px solid #0d3861; }
+.action-button--recibo:hover { color:#0d3861; background-color:#dd9a17; border-color:#dd9a17; }

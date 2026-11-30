@@ -62,7 +62,7 @@ function criarPdf(r) {
   t(335,627,"DATA: "+dataBr(r.dataEmissao),11,true);
   t(40,589,"RECEBEMOS DE:",10,true,gray);
   let y=572;
-  for (const s of dividir(r.pagador.nome,64)) { t(40,y,s,12,true); y-=15; }
+  for (const s of dividir(r.pagador.nome,42)) { t(40,y,s,12,true); y-=15; }
   t(40,y-3,(r.pagador.documento.length===14?"CPF: ":"CNPJ: ")+r.pagador.documento,11);
   y-=45;
   box(40,y-10,515,47,"1 1 1",gold);
@@ -70,13 +70,14 @@ function criarPdf(r) {
   t(310,y+7,dinheiro(r.valorCentavos),20,true);
   y-=34;
   t(40,y,"VALOR POR EXTENSO:",10,true,gray); y-=15;
-  for (const s of dividir(r.valorPorExtenso,75)) { t(40,y,s,10); y-=13; }
+  for (const s of dividir(r.valorPorExtenso,49)) { t(40,y,s,10); y-=13; }
   y-=12;
   t(40,y,"REFERENTE A:",10,true,gray); y-=15;
-  for (const s of dividir(r.referenteA,75)) { t(40,y,s,10); y-=13; }
+  for (const s of dividir(r.referenteA,49)) { t(40,y,s,10); y-=13; }
   y-=9;
-  t(40,y,"FORMA DE PAGAMENTO: "+(r.formaPagamento==="outro"?r.detalhePagamento:METODOS[r.formaPagamento]),11,true);
-  y-=18;
+  t(40,y,"FORMA DE PAGAMENTO:",10,true,gray); y-=15;
+  for (const s of dividir(r.formaPagamento==="outro"?r.detalhePagamento:METODOS[r.formaPagamento],45)) { t(40,y,s,11,true); y-=14; }
+  y-=4;
   t(40,y,"DATA DO PAGAMENTO: "+dataBr(r.dataPagamento),11);
   y-=26;
   t(40,y,"Para maior clareza, firmamos o presente recibo.",10,false,gray);

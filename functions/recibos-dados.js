@@ -11,7 +11,7 @@ const podeEmitir = (status) => STATUS_PERMITIDOS.has(normalizar(status));
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
 function texto(valor, max, campo) {
-  const s = typeof valor === "string" ? valor.trim().normalize("NFC") : "";
+  const s = typeof valor === "string" ? valor.trim().normalize("NFC").replace(/\s+/g, " ") : "";
   if (!s || s.length > max || !/^[\x20-\x7e\xa0-\xff]+$/.test(s)) {
     throw new Error(campo + " inválido ou muito longo. Utilize caracteres latinos.");
   }

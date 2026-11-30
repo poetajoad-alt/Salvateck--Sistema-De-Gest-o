@@ -64,10 +64,11 @@ function criarFuncoesRecibos(validarAdministrador) {
     const ordem = db.collection("ordens").doc(d.ordemId);
     const fref = d.financeiroId ? db.collection("financeiro").doc(d.financeiroId) : null;
     // Para recebimentos manuais idênticos, exigir referência distinta para parcelas legítimas.
-    const vinculoId = hash(d.financeiroId ? "financeiro|" + d.financeiroId :
-      "manual|" + JSON.stringify([d.ordemId, d.pagador.documento, d.valorCentavos,
-        d.dataPagamento, d.formaPagamento, d.detalhePagamento.toLowerCase(), d.referenteA.toLowerCase()]));
-    const lock = refVinculo(vinculoId);
+    const conteudoId = hash("recebimento|" + JSON.stringify([d.ordemId, d.pagador.documento, d.valorCentavos,
+      d.dataPagamento, d.formaPagamento, d.detalhePagamento.toLowerCase(), d.referenteA.toLowerCase()]));
+    const vinculoId = d.financeiroId ? hash("financeiro|" + d.financeiroId) : conteudoId;
+    const vinculos = [...new Set([vinculoId, conteudoId])];
+    const locks = vinculos.map(refVinculo);
     const fingerprint = hash(JSON.stringify(dados));
     await db.runTransaction(async (tx) => {
       const anterior = await tx.get(ref);
@@ -78,14 +79,14 @@ function criarFuncoesRecibos(validarAdministrador) {
         if (anterior.data().status === "cancelado") throw new HttpsError("failed-precondition", "Este recibo foi cancelado.");
         return;
       }
-      const [o, c, l, f] = await Promise.all([tx.get(ordem), tx.get(counter), tx.get(lock), fref ? tx.get(fref) : Promise.resolve(null)]);
+      const [o, c, f, ...reservas] = await Promise.all([tx.get(ordem), tx.get(counter), fref ? tx.get(fref) : Promise.resolve(null), ...locks.map((lock) => tx.get(lock))]);
       if (!o.exists) throw new HttpsError("not-found", "Ordem de serviço não encontrada.");
       const os = o.data();
       if (!podeEmitir(os.status)) throw new HttpsError("failed-precondition", "Somente ordens agendadas ou concluídas podem emitir recibo.");
       if (!c.exists || !Number.isSafeInteger(c.data().ultimoNumero) || c.data().ultimoNumero < 0 || c.data().ultimoNumero >= 999999999) {
         throw new HttpsError("failed-precondition", "A sequência de recibos ainda não foi configurada pela administração.");
       }
-      if (l.exists) throw new HttpsError("already-exists", "Já existe recibo para este recebimento. Consulte o histórico.");
+      if (reservas.some((l) => l.exists)) throw new HttpsError("already-exists", "Já existe recibo para este recebimento. Consulte o histórico.");
       if (fref) {
         const p = f?.data();
         if (!f?.exists || p.tipo !== "income" || p.status !== "paid" ||
@@ -104,8 +105,8 @@ function criarFuncoesRecibos(validarAdministrador) {
         condominioId: String(os.condominioId || os.condominio?.id || ""),
         status: "processando", dataEmissao: hoje(), criadoEm: FieldValue.serverTimestamp(),
         emitidoPorUid: req.auth.uid, pdfPath: "recibos/" + reciboId + "/recibo.pdf",
-        fingerprint, vinculoId, versaoModelo: 1 });
-      tx.create(lock, { reciboId, ordemId: d.ordemId, criadoEm: FieldValue.serverTimestamp() });
+        fingerprint, vinculoId, vinculos, versaoModelo: 1 });
+      for (const lock of locks) tx.create(lock, { reciboId, ordemId: d.ordemId, criadoEm: FieldValue.serverTimestamp() });
       tx.update(counter, { ultimoNumero: numero, ultimoDocumentoId: reciboId, atualizadoEm: FieldValue.serverTimestamp() });
     });
     return finalizar(reciboId);
@@ -138,11 +139,11 @@ function criarFuncoesRecibos(validarAdministrador) {
       const r = snap.data();
       if (r.status === "cancelado") return;
       if (!["emitido", "processando"].includes(r.status)) throw new HttpsError("failed-precondition", "Recibo inválido.");
-      const lock = refVinculo(r.vinculoId);
-      const l = await tx.get(lock);
+      const locks = (r.vinculos || [r.vinculoId]).map(refVinculo);
+      const reservas = await Promise.all(locks.map((lock) => tx.get(lock)));
       tx.update(ref, { status: "cancelado", motivoCancelamento: motivo,
         canceladoPorUid: req.auth.uid, canceladoEm: FieldValue.serverTimestamp() });
-      if (l.exists && l.data().reciboId === reciboId) tx.delete(lock);
+      reservas.forEach((l, i) => { if (l.exists && l.data().reciboId === reciboId) tx.delete(locks[i]); });
     });
     return { reciboId };
   });

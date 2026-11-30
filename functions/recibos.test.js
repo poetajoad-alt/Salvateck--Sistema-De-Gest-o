@@ -35,6 +35,6 @@ test("PDF A4 uma página, xref válido e logotipo",()=>{
   const pos=Number(s.match(/startxref\n(\d+)\n%%EOF/)[1]);
   assert.equal(s.slice(pos,pos+4),"xref");
   assert.ok(s.includes(Buffer.from("R$ 3.600,00","latin1").toString("hex")));
-  const max=criarPdf({...validarEntrada({...exemplo,pagador:{...exemplo.pagador,nome:"A".repeat(100)},referenteA:"B".repeat(180),valorCentavos:99999999999,formaPagamento:"outro",detalhePagamento:"C".repeat(50)}),numero:999999999,dataEmissao:hoje()});
+  const max=criarPdf({...validarEntrada({...exemplo,pagador:{...exemplo.pagador,nome:"W".repeat(100)},referenteA:"W".repeat(180),valorCentavos:99999999999,formaPagamento:"outro",detalhePagamento:"W".repeat(50)}),numero:999999999,dataEmissao:hoje()});
   assert.ok(max.length>10000);
 });

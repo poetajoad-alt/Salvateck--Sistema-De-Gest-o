@@ -5,7 +5,7 @@
 - Administradores ativos emitem somente em OS agendadas ou concluídas. A regra é validada novamente no servidor.
 - O histórico permanece acessível ao administrador em qualquer status.
 - Um lançamento de receita pago e vinculado à OS pode originar um recibo válido; cancelamento libera o vínculo para reemissão com novo número.
-- Recebimento manual exige confirmação explícita e não cria/edita dados financeiros. Para recebimentos manuais idênticos, diferencie a referência (por exemplo, parcela 1 e parcela 2).
+- Recebimento manual exige confirmação explícita e não cria/edita dados financeiros. Para recebimentos idênticos (inclusive entre emissão manual e vinculada), diferencie a referência (por exemplo, parcela 1 e parcela 2).
 - A emissão não altera status nem valor da OS. CPF/CNPJ é informado no recibo; não altera cadastro. Não há assinatura automática sem autorização.
 - PDFs são gerados no servidor e armazenados em Storage privado. A função autenticada entrega o arquivo, não um link público.
 - Se a geração falhar depois da reserva, retomar pelo histórico preserva o número. Cancelamentos são auditados, não apagam o documento e bloqueiam nova distribuição pelo aplicativo.
