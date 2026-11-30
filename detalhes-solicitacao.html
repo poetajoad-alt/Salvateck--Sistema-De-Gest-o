@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/base.css" />
-  <link rel="stylesheet" href="css/detalhes-solicitacao.css?v=1.0.4" />
+  <link rel="stylesheet" href="css/detalhes-solicitacao.css?v=1.0.5" />
 </head>
 
 <body data-page="detalhes-solicitacao" data-allowed-roles="admin,cliente,funcionario">
@@ -1553,6 +1553,10 @@
           Iniciar vistoria
         </button>
 
+        <button type="button" class="action-button action-button--proposal" id="emitir-recibo-agendada" hidden>
+          Emitir Recibo
+        </button>
+
         <button type="button" class="action-button action-button--accept" id="complete-request-button">
           Concluir OS
         </button>
@@ -1817,6 +1821,21 @@
 
     </section>
 
+    <!-- Recibos de pagamento: separados do estado operacional da OS. -->
+    <section class="details-card" id="recibos-os-card" hidden>
+      <div class="details-card__header">
+        <span class="details-card__icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6m-6 4h6m-6 4h3"></path></svg>
+        </span>
+        <div><p>Gestão financeira</p><h2>Recibos de pagamento</h2></div>
+      </div>
+      <p class="admin-actions-card__description">Consulte os recibos vinculados a esta ordem de serviço.</p>
+      <div class="scheduled-actions">
+        <button type="button" class="action-button action-button--proposal" id="emitir-recibo-concluida" hidden>Emitir Recibo</button>
+        <button type="button" class="action-button action-button--proposal" id="consultar-recibos-os">Recibos emitidos</button>
+      </div>
+    </section>
+
     <!-- =====================================
          CANCELAMENTO DO CLIENTE
     ====================================== -->
@@ -1910,7 +1929,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"></script>
 
-  <script type="module" src="js/detalhes-solicitacao.js?v=1.0.17"></script>
+  <script type="module" src="js/detalhes-solicitacao.js?v=1.0.18"></script>
 </body>
 
 </html>

@@ -2711,3 +2711,6 @@
 
   color: #626a71;
 }
+
+/* Recibos: impedir que as regras de display dos botões anulem hidden. */
+#emitir-recibo-agendada[hidden], #emitir-recibo-concluida[hidden], #recibos-os-card[hidden] { display: none !important; }

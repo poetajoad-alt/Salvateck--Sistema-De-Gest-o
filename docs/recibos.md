@@ -1,0 +1,35 @@
+# Emissão de recibos Salvateck
+
+## Regras de negócio
+
+- Administradores ativos emitem somente em OS agendadas ou concluídas. A regra é validada novamente no servidor.
+- O histórico permanece acessível ao administrador em qualquer status.
+- Um lançamento de receita pago e vinculado à OS pode originar um recibo válido; cancelamento libera o vínculo para reemissão com novo número.
+- Recebimento manual exige confirmação explícita e não cria/edita dados financeiros. Para recebimentos manuais idênticos, diferencie a referência (por exemplo, parcela 1 e parcela 2).
+- A emissão não altera status nem valor da OS. CPF/CNPJ é informado no recibo; não altera cadastro. Não há assinatura automática sem autorização.
+- PDFs são gerados no servidor e armazenados em Storage privado. A função autenticada entrega o arquivo, não um link público.
+- Se a geração falhar depois da reserva, retomar pelo histórico preserva o número. Cancelamentos são auditados, não apagam o documento e bloqueiam nova distribuição pelo aplicativo.
+
+## Ativação em ambiente de testes e produção
+
+1. Validar a branch e executar, na pasta functions, o comando node --test recibos.test.js. Não foram adicionadas dependências npm.
+2. Em um projeto Firebase de homologação, testar Authentication, Firestore Rules, Storage e Functions com as contas admin/cliente/funcionário e registros fictícios. Não utilizar o ambiente real para emissões de teste.
+3. Confirmar com a administração o último número utilizado fora do app (o exemplo 057 não prova que é o último). Criar, pelo console Firebase privilegiado, o documento contadores/recibos com o campo ultimoNumero do tipo inteiro. Se 057 for o último, o valor inteiro é 57. Nunca reinicializar um contador já existente.
+4. Conferir projeto com firebase use salvateck-app e identidade de deploy. Publicar primeiro as regras: firebase deploy --only firestore:rules,storage
+5. Publicar funções específicas: firebase deploy --only functions:emitirRecibo,functions:finalizarRecibo,functions:obterPdfRecibo,functions:cancelarRecibo
+6. Verificar a execução e as permissões no Firebase. Somente então aprovar merge na main e publicação da Vercel.
+7. Conferir instalação PWA e atualização do cache. Validar visualização/download/compartilhamento em Android, iOS e desktop. Caso o dispositivo não suporte Web Share de arquivos, baixar e encaminhar manualmente.
+
+## Verificações de aceitação
+
+- Ações em OS agendadas e concluídas, e bloqueio para demais status, inclusive acesso direto a URL e chamada direta.
+- Perfil de cliente, funcionário e administrador inativo não podem ler nem emitir recibos; operações diretas no Firestore/Storage não modificam recibos, contador nem vínculos.
+- Teste concorrente de emissão: números diferentes, uma emissão por vínculo, repetição idempotente da mesma tentativa; recuperação após falha de PDF.
+- Pagamento parcial e integral, com e sem vínculo financeiro; não duplicar lançamento nem mudar status da OS.
+- CPF/CNPJ, valores por extenso, página única, valores longos, acentos, logotipo e área de assinatura.
+- Cancelamento, motivo, histórico e reemissão com número novo. O PDF original permanece arquivado no bucket e não é mais disponibilizado no app após cancelamento.
+- Regressão das ações de OS, vistorias, orçamento, agenda, financeiro, autenticação e notificações.
+
+## Observações
+
+As regras administrativas genéricas do Firestore foram ajustadas para excluir recibos, vínculos e contador de recibos sem retirar as permissões gerais de outras coleções. Validar isso em emulador antes de publicar.

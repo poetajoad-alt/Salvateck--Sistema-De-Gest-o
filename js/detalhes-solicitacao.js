@@ -4909,6 +4909,12 @@ function renderProfile() {
   scheduledActionsCard.hidden =
     !isAdmin || (!isScheduled && !canStartImmediateInspection);
 
+  // A emissão é permitida somente nos dois estados aprovados.
+  document.getElementById("emitir-recibo-agendada").hidden = !isAdmin || !isScheduled;
+  document.getElementById("emitir-recibo-concluida").hidden = !isAdmin || status !== "concluida";
+  // O histórico permanece acessível mesmo após cancelamento ou recusa.
+  document.getElementById("recibos-os-card").hidden = !isAdmin;
+
   if (scheduledWhatsAppButton) {
     scheduledWhatsAppButton.hidden = true;
   }
@@ -6687,6 +6693,18 @@ returnEmployeeExecutionButton.addEventListener(
   "click",
   returnEmployeeExecution,
 );
+
+function abrirRecibosDaOrdem(emitir) {
+  if (!currentSession || currentSession.role !== "admin" || !currentRequest) return;
+  if (emitir && !["agendada", "concluida"].includes(currentRequest.status)) return;
+  const params = new URLSearchParams({ os: requestId });
+  if (origem) params.set("origem", origem);
+  if (condominioRetornoId) params.set("condominio", condominioRetornoId);
+  window.location.href = "emitir-recibo.html?" + params.toString() + (emitir ? "#emitir" : "#historico");
+}
+document.getElementById("emitir-recibo-agendada").addEventListener("click", () => abrirRecibosDaOrdem(true));
+document.getElementById("emitir-recibo-concluida").addEventListener("click", () => abrirRecibosDaOrdem(true));
+document.getElementById("consultar-recibos-os").addEventListener("click", () => abrirRecibosDaOrdem(false));
 
 completeRequestButton.addEventListener("click", completeRequest);
 

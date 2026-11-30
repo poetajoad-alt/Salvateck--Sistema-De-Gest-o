@@ -1,0 +1,50 @@
+/* Módulo de recibos — identidade visual Salvateck */
+.auth-checking body { visibility: hidden; }
+.receipt-shell [hidden], .receipt-dialog [hidden], .receipt-shell[hidden] { display:none !important; }
+.receipt-shell { max-width:780px; }
+.receipt-hero h2 { margin:6px 0 12px;font-size:clamp(1.25rem,5vw,1.65rem);line-height:1.3;color:#fff;overflow-wrap:anywhere; }
+.receipt-hero p { margin:0;line-height:1.5; }
+.receipt-hero .receipt-eyebrow { color:#f2c66c; }
+.receipt-eyebrow { color:#94620a;font-size:.78rem;letter-spacing:.08em;font-weight:800;text-transform:uppercase;margin:0 0 6px; }
+.receipt-card { margin-top:18px;color:#2b2f33; }
+.receipt-card h2,.receipt-dialog h2 { color:#0d3861;font-size:1.3rem;line-height:1.3;margin:0 0 8px; }
+.receipt-description,.receipt-dialog p { color:#4d5863;font-size:.94rem;line-height:1.65;margin:0 0 18px; }
+.receipt-field { display:flex;flex-direction:column;gap:7px;margin:0 0 16px;min-width:0; }
+.receipt-field label { color:#0d3861;font-size:.95rem;font-weight:700; }
+.receipt-field input,.receipt-field select,.receipt-field textarea {
+  width:100%;border:1px solid #c9d2da;border-radius:14px;padding:13px 12px;
+  background:#fff;color:#2b2f33;min-height:48px;font-size:1rem;line-height:1.4;
+}
+.receipt-field input[readonly],.receipt-field select:disabled { background:#eef1f4;color:#3b4651;opacity:1; }
+.receipt-field small,.receipt-note { font-size:.85rem;color:#4d5863;line-height:1.55; }
+.receipt-note { background:#f3ecd9;border-radius:12px;padding:12px;margin:16px 0; }
+.receipt-fields-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+.receipt-check { display:flex;gap:12px;align-items:flex-start;line-height:1.5;font-size:.95rem;color:#24394b;font-weight:600; }
+.receipt-check input { width:21px;height:21px;flex:0 0 21px;accent-color:#0d3861;margin:0; }
+.receipt-btn { display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:12px 16px;border-radius:999px;font-weight:700;font-size:.95rem;line-height:1.3;text-align:center;cursor:pointer; }
+.receipt-btn:disabled { opacity:.6;cursor:not-allowed; }
+.receipt-btn-primary { background:#0d3861;color:#f2bd51;border:1px solid #0d3861; }
+.receipt-btn-secondary { background:#fff;color:#0d3861;border:1px solid #bccbd8; }
+.receipt-btn-danger { background:#922b2b;color:#fff; }
+.receipt-total { padding:16px;border:1px solid #d3dce4;border-radius:16px;background:#f2f5f8;display:flex;flex-direction:column;gap:6px;color:#0d3861; }
+.receipt-total strong { font-size:1.6rem;overflow-wrap:anywhere; }
+.receipt-total small,.receipt-total span { font-size:.88rem; }
+.receipt-list { display:grid;gap:12px;margin:16px 0; }
+.receipt-item { border:1px solid #d3dce4;border-radius:16px;padding:14px;background:#fff;overflow-wrap:anywhere; }
+.receipt-item h3 { margin:0 0 8px;color:#0d3861;font-size:1.08rem; }
+.receipt-item p { color:#4d5863;font-size:.9rem;line-height:1.5;margin:8px 0; }
+.receipt-item .receipt-amount { font-weight:800;color:#0d3861;font-size:1.25rem; }
+.receipt-tag { display:inline-block;border-radius:999px;padding:5px 10px;font-size:.8rem;font-weight:700;background:#e3f1e8;color:#216647; }
+.receipt-tag.cancelado { color:#8e2626;background:#fae6e6; }
+.receipt-tag.processando { color:#73500b;background:#fff0cd; }
+.receipt-actions { display:grid;gap:8px;margin-top:12px; }
+.receipt-item .receipt-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.receipt-message { margin:16px 0 0;padding:14px;border-radius:16px;background:#fff;color:#0d3861;font-size:.94rem;font-weight:600;line-height:1.5;overflow-wrap:anywhere; }
+.receipt-message.is-error { color:#8e2626;border:1px solid #e0b1b1; }
+.receipt-dialog { width:min(92vw,500px);max-height:85dvh;overflow:auto;border:0;border-radius:24px;padding:22px;color:#2b2f33;background:#fff;box-shadow:0 20px 65px #0005; }
+.receipt-dialog::backdrop { background:#071d36b8; }
+.receipt-summary { display:grid;gap:7px;margin:14px 0; }
+.receipt-summary dt { font-size:.82rem;font-weight:700;color:#596774; }
+.receipt-summary dd { margin:0 0 6px;font-weight:600;color:#0d3861;overflow-wrap:anywhere; }
+.receipt-dialog form { margin:0; }
+@media(max-width:420px) { .receipt-fields-grid,.receipt-item .receipt-actions { grid-template-columns:1fr; } }
