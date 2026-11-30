@@ -431,7 +431,12 @@ function funcionarioExiste(funcionarioId) {
        BLOQUEIO GERAL
     ===================================== */
 
-    match /{allPaths=**} {
+    // PDFs de recibos: somente Admin SDK, mediante autorização da Cloud Function.
+     match /recibos/{reciboId}/{arquivo} {
+       allow read, write: if false;
+     }
+
+     match /{allPaths=**} {
       allow read, write: if false;
     }
   }
