@@ -1,39 +1,48 @@
+/* eslint-disable max-len */
+
 "use strict";
 
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { getFirestore, FieldValue } = require("firebase-admin/firestore");
-const { getStorage } = require("firebase-admin/storage");
-const { podeEmitir, hash, texto, id, hoje, validarEntrada } = require("./recibos-dados");
-const { criarPdf } = require("./recibos-pdf");
+const {onCall, HttpsError} = require("firebase-functions/v2/https");
+const {getFirestore, FieldValue} = require("firebase-admin/firestore");
+const {getStorage} = require("firebase-admin/storage");
+const {podeEmitir, hash, texto, id, hoje, validarEntrada} = require("./recibos-dados");
+const {criarPdf} = require("./recibos-pdf");
 
 function criarFuncoesRecibos(validarAdministrador) {
   const db = getFirestore();
-  const opts = { region: "southamerica-east1", maxInstances: 10 };
+  const opts = {region: "southamerica-east1", maxInstances: 10};
   async function autorizar(req) {
     if (!req.auth) throw new HttpsError("unauthenticated", "Entre novamente no aplicativo.");
     await validarAdministrador(req.auth.uid);
   }
   function entrada(fn) {
-    try { return fn(); }
-    catch (e) { throw new HttpsError("invalid-argument", e.message); }
+    try {
+      return fn();
+    } catch (e) {
+      throw new HttpsError("invalid-argument", e.message);
+    }
   }
-  function refRecibo(reciboId) { return db.collection("recibos").doc(reciboId); }
-  function refVinculo(vinculoId) { return db.collection("recibosVinculos").doc(vinculoId); }
+  function refRecibo(reciboId) {
+    return db.collection("recibos").doc(reciboId);
+  }
+  function refVinculo(vinculoId) {
+    return db.collection("recibosVinculos").doc(vinculoId);
+  }
 
   async function finalizar(reciboId) {
     const ref = refRecibo(reciboId);
     const snap = await ref.get();
     if (!snap.exists) throw new HttpsError("not-found", "Recibo não encontrado.");
     const r = snap.data();
-    if (r.status === "emitido") return { reciboId, numero: r.numero };
+    if (r.status === "emitido") return {reciboId, numero: r.numero};
     if (r.status !== "processando") throw new HttpsError("failed-precondition", "Este recibo não está pendente de geração.");
     try {
       const file = getStorage().bucket().file(r.pdfPath);
       const pdf = criarPdf(r);
       try {
         await file.save(pdf, {
-          resumable: false, preconditionOpts: { ifGenerationMatch: 0 },
-          metadata: { contentType: "application/pdf", cacheControl: "private, no-store" },
+          resumable: false, preconditionOpts: {ifGenerationMatch: 0},
+          metadata: {contentType: "application/pdf", cacheControl: "private, no-store"},
         });
       } catch (err) {
         if (Number(err.code) !== 412) throw err;
@@ -44,9 +53,9 @@ function criarFuncoesRecibos(validarAdministrador) {
         if (atual.data()?.status !== "processando") {
           throw new HttpsError("failed-precondition", "O recibo foi cancelado durante a geração.");
         }
-        tx.update(ref, { status: "emitido", emitidoEm: FieldValue.serverTimestamp() });
+        tx.update(ref, {status: "emitido", emitidoEm: FieldValue.serverTimestamp()});
       });
-      return { reciboId, numero: r.numero };
+      return {reciboId, numero: r.numero};
     } catch (err) {
       if (err instanceof HttpsError) throw err;
       // Sem registrar dados pessoais em logs. A reserva permanece recuperável.
@@ -57,7 +66,7 @@ function criarFuncoesRecibos(validarAdministrador) {
   const emitirRecibo = onCall(opts, async (req) => {
     await autorizar(req);
     const d = entrada(() => validarEntrada(req.data || {}));
-    const { chave, ...dados } = d;
+    const {chave, ...dados} = d;
     const reciboId = hash(req.auth.uid + "|" + chave);
     const ref = refRecibo(reciboId);
     const counter = db.collection("contadores").doc("recibos");
@@ -98,16 +107,16 @@ function criarFuncoesRecibos(validarAdministrador) {
         }
       }
       const numero = c.data().ultimoNumero + 1;
-      tx.create(ref, { ...dados, numero, codigo: "REC-" + String(numero).padStart(3, "0"),
+      tx.create(ref, {...dados, numero, codigo: "REC-" + String(numero).padStart(3, "0"),
         codigoOS: String(os.codigo || d.ordemId),
         orcamentoId: String(os.origem?.orcamentoId || ""),
         clienteUid: String(os.clienteUid || os.cliente?.id || ""),
         condominioId: String(os.condominioId || os.condominio?.id || ""),
         status: "processando", dataEmissao: hoje(), criadoEm: FieldValue.serverTimestamp(),
         emitidoPorUid: req.auth.uid, pdfPath: "recibos/" + reciboId + "/recibo.pdf",
-        fingerprint, vinculoId, vinculos, versaoModelo: 1 });
-      for (const lock of locks) tx.create(lock, { reciboId, ordemId: d.ordemId, criadoEm: FieldValue.serverTimestamp() });
-      tx.update(counter, { ultimoNumero: numero, ultimoDocumentoId: reciboId, atualizadoEm: FieldValue.serverTimestamp() });
+        fingerprint, vinculoId, vinculos, versaoModelo: 1});
+      for (const lock of locks) tx.create(lock, {reciboId, ordemId: d.ordemId, criadoEm: FieldValue.serverTimestamp()});
+      tx.update(counter, {ultimoNumero: numero, ultimoDocumentoId: reciboId, atualizadoEm: FieldValue.serverTimestamp()});
     });
     return finalizar(reciboId);
   });
@@ -125,7 +134,7 @@ function criarFuncoesRecibos(validarAdministrador) {
     const r = snap.data();
     if (r.status !== "emitido") throw new HttpsError("failed-precondition", "Somente recibos válidos podem ser compartilhados.");
     const [bytes] = await getStorage().bucket().file(r.pdfPath).download();
-    return { base64: bytes.toString("base64"), nome: "Salvateck-Recibo-" + String(r.numero).padStart(3, "0") + ".pdf" };
+    return {base64: bytes.toString("base64"), nome: "Salvateck-Recibo-" + String(r.numero).padStart(3, "0") + ".pdf"};
   });
 
   const cancelarRecibo = onCall(opts, async (req) => {
@@ -141,12 +150,14 @@ function criarFuncoesRecibos(validarAdministrador) {
       if (!["emitido", "processando"].includes(r.status)) throw new HttpsError("failed-precondition", "Recibo inválido.");
       const locks = (r.vinculos || [r.vinculoId]).map(refVinculo);
       const reservas = await Promise.all(locks.map((lock) => tx.get(lock)));
-      tx.update(ref, { status: "cancelado", motivoCancelamento: motivo,
-        canceladoPorUid: req.auth.uid, canceladoEm: FieldValue.serverTimestamp() });
-      reservas.forEach((l, i) => { if (l.exists && l.data().reciboId === reciboId) tx.delete(locks[i]); });
+      tx.update(ref, {status: "cancelado", motivoCancelamento: motivo,
+        canceladoPorUid: req.auth.uid, canceladoEm: FieldValue.serverTimestamp()});
+      reservas.forEach((l, i) => {
+        if (l.exists && l.data().reciboId === reciboId) tx.delete(locks[i]);
+      });
     });
-    return { reciboId };
+    return {reciboId};
   });
-  return { emitirRecibo, finalizarRecibo, obterPdfRecibo, cancelarRecibo };
+  return {emitirRecibo, finalizarRecibo, obterPdfRecibo, cancelarRecibo};
 }
-module.exports = { criarFuncoesRecibos };
+module.exports = {criarFuncoesRecibos};

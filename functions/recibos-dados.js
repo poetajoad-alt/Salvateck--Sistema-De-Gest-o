@@ -1,3 +1,5 @@
+/* eslint-disable max-len */
+
 "use strict";
 
 const crypto = require("node:crypto");
@@ -37,7 +39,7 @@ function dataValida(s) {
   return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s && s <= hoje();
 }
 function documentoValido(valor) {
-  const d = String(valor || "").toUpperCase().replace(/[.\-\/\s]/g, "");
+  const d = String(valor || "").toUpperCase().replace(/[.\-/\s]/g, "");
   if (/^(\d)\1+$/.test(d)) return "";
   if (/^\d{11}$/.test(d)) {
     for (let n = 9; n <= 10; n++) {
@@ -50,7 +52,7 @@ function documentoValido(valor) {
   }
   if (/^[A-Z0-9]{12}\d{2}$/.test(d)) {
     for (let n = 12; n <= 13; n++) {
-      let soma = 0, peso = 2;
+      let soma = 0; let peso = 2;
       for (let i = n - 1; i >= 0; i--) {
         soma += (d.charCodeAt(i) - 48) * peso;
         peso = peso === 9 ? 2 : peso + 1;
@@ -68,7 +70,7 @@ const DEZENAS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta",
 const CENTENAS = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
 function grupo(n) {
   if (n === 100) return "cem";
-  const c = Math.floor(n / 100), r = n % 100;
+  const c = Math.floor(n / 100); const r = n % 100;
   const p = r < 10 ? UNIDADES[r] : r < 20 ? DEZ[r - 10] :
     [DEZENAS[Math.floor(r / 10)], UNIDADES[r % 10]].filter(Boolean).join(" e ");
   return [CENTENAS[c], p].filter(Boolean).join(" e ");
@@ -76,7 +78,7 @@ function grupo(n) {
 function inteiro(n) {
   if (!n) return "zero";
   if (n < 1000) return grupo(n);
-  const m = Math.floor(n / 1000000), k = Math.floor(n / 1000) % 1000, r = n % 1000;
+  const m = Math.floor(n / 1000000); const k = Math.floor(n / 1000) % 1000; const r = n % 1000;
   const partes = [];
   if (m) partes.push(m === 1 ? "um milhão" : grupo(m) + " milhões");
   if (k) partes.push(k === 1 ? "mil" : grupo(k) + " mil");
@@ -89,7 +91,7 @@ function inteiro(n) {
 }
 function porExtenso(centavos) {
   if (!Number.isSafeInteger(centavos) || centavos < 1 || centavos > 99999999999) throw new Error("Valor inválido.");
-  const reais = Math.floor(centavos / 100), c = centavos % 100;
+  const reais = Math.floor(centavos / 100); const c = centavos % 100;
   const partes = [];
   if (reais) partes.push(inteiro(reais) + (reais === 1 ? " real" : reais % 1000000 === 0 ? " de reais" : " reais"));
   if (c) partes.push(inteiro(c) + (c === 1 ? " centavo" : " centavos"));
@@ -114,8 +116,8 @@ function validarEntrada(data) {
   const detalhePagamento = formaPagamento === "outro" ? texto(data.detalhePagamento, 50, "Forma de pagamento") : "";
   if (!dataValida(data.dataPagamento)) throw new Error("Data de pagamento inválida ou futura.");
   if (data.confirmado !== true) throw new Error("Confirme o recebimento antes de emitir.");
-  return { ordemId, financeiroId, chave, pagador: { tipo, nome, documento },
+  return {ordemId, financeiroId, chave, pagador: {tipo, nome, documento},
     valorCentavos, valorPorExtenso, referenteA, formaPagamento, detalhePagamento,
-    dataPagamento: data.dataPagamento };
+    dataPagamento: data.dataPagamento};
 }
-module.exports = { METODOS, podeEmitir, hash, texto, id, hoje, dataValida, documentoValido, porExtenso, validarEntrada };
+module.exports = {METODOS, podeEmitir, hash, texto, id, hoje, dataValida, documentoValido, porExtenso, validarEntrada};
