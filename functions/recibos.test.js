@@ -54,3 +54,32 @@ test("data livre no recibo vinculado, preservando valor, OS e forma", () => {
   assert.throws(() => validarEntrada({...d, confirmado: true, dataPagamento: "2025-02-30"}));
   assert.throws(() => validarEntrada({...d, confirmado: true, dataPagamento: ""}));
 });
+
+test("assinatura vetorial do orçamento preservada no modelo 2", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const source = fs.readFileSync(path.join(__dirname, "../js/pdf-assinatura.js"), "utf8");
+  const {assinaturaPdf, RESPONSAVEL_ASSINATURA, SIGNATURE_CONTOURS, SIGNATURE_VIEWBOX} = require("./recibos-assinatura");
+  const raw = source.match(/const SIGNATURE_CONTOURS = (\[\[\[.*?\]\]\]);/s);
+  assert.ok(raw);
+  assert.deepEqual(SIGNATURE_CONTOURS, JSON.parse(raw[1]));
+  assert.match(source, /width: 495,/);
+  assert.match(source, /height: 113,/);
+  assert.deepEqual(SIGNATURE_VIEWBOX, {width: 495, height: 113});
+  assert.ok(source.includes(JSON.stringify(RESPONSAVEL_ASSINATURA.nome)));
+  assert.ok(source.includes(JSON.stringify(RESPONSAVEL_ASSINATURA.cargo)));
+  const r = {...validarEntrada(exemplo), numero: 59, dataEmissao: hoje()};
+  const v1 = criarPdf({...r, versaoModelo: 1}).toString("latin1");
+  const v2 = criarPdf({...r, versaoModelo: 2}).toString("latin1");
+  const name = Buffer.from(RESPONSAVEL_ASSINATURA.nome, "latin1").toString("hex");
+  assert.ok(!v1.includes(name));
+  assert.ok(v2.includes(name));
+  assert.ok(v2.includes(assinaturaPdf(341, 144, 187, 43)));
+  assert.ok(v2.includes("/Count 1"));
+  assert.equal(criarPdf({...r, versaoModelo: 2}).toString("latin1"), v2);
+  const max = criarPdf({...validarEntrada({...exemplo, pagador: {...exemplo.pagador, nome: "W".repeat(100)}, referenteA: "W".repeat(180), valorCentavos: 99999999999, formaPagamento: "outro", detalhePagamento: "W".repeat(50)}), numero: 999999999, dataEmissao: hoje(), versaoModelo: 2}).toString("latin1");
+  assert.ok(max.includes(name));
+  assert.ok(max.includes("/Count 1"));
+  const pos = Number(max.match(/startxref\n(\d+)\n%%EOF/)[1]);
+  assert.equal(max.slice(pos, pos + 4), "xref");
+});

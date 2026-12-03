@@ -6,7 +6,7 @@
 - O histórico permanece acessível ao administrador em qualquer status.
 - Um lançamento de receita pago e vinculado à OS pode originar um recibo válido; cancelamento libera o vínculo para reemissão com novo número.
 - Recebimento manual exige confirmação explícita e não cria/edita dados financeiros. Para recebimentos idênticos (inclusive entre emissão manual e vinculada), diferencie a referência (por exemplo, parcela 1 e parcela 2).
-- A emissão não altera status nem valor da OS. CPF/CNPJ é informado no recibo; não altera cadastro. Não há assinatura automática sem autorização.
+- A emissão não altera status nem valor da OS. CPF/CNPJ é informado no recibo; não altera cadastro. A partir do modelo 2, novos recibos incluem a assinatura vetorial do responsável, autorizada pela administração. Recibos e reservas do modelo 1 permanecem no formato original.
 - PDFs são gerados no servidor e armazenados em Storage privado. A função autenticada entrega o arquivo, não um link público.
 - Se a geração falhar depois da reserva, retomar pelo histórico preserva o número. Cancelamentos são auditados, não apagam o documento e bloqueiam nova distribuição pelo aplicativo.
 
@@ -37,3 +37,7 @@ As regras administrativas genéricas do Firestore foram ajustadas para excluir r
 ## Preenchimento automático
 
 A OS registra valorSalvateck; data e forma de pagamento ficam em pagamentoEm e formaPagamento do lançamento vinculado em financeiro. Um único recebimento pago sem recibo ativo é selecionado automaticamente; múltiplos exigem escolha. Valor e forma registrados ficam protegidos. A data do pagamento é sempre editável no recibo: uma data válida do Financeiro é sugerida, senão a data atual. O administrador confirma a data real, que deve ser válida e não futura. A emissão não modifica o Financeiro e o vínculo continua protegido contra recibos duplicados. Sem recebimento pago, sugere-se o modo manual, data atual e valor da OS, editáveis e sujeitos à confirmação explícita do recebimento real. O pagador é sugerido pelo vínculo com cliente/condomínio e pode ser alterado. A referência inclui código e descrição da OS. Nenhuma confirmação é marcada automaticamente.
+
+## Assinatura do responsável
+
+O modelo 2 reutiliza os mesmos contornos vetoriais e identificação de js/pdf-assinatura.js (PDF de orçamento), empacotados em functions/recibos-assinatura.js porque o Firebase publica somente functions/. Não é necessário acessar imagem remota nem incluir dependência. O teste compara os dados vetoriais com a fonte do orçamento. Atualizar ambos os módulos se a assinatura mudar. A assinatura visual não equivale a uma assinatura digital criptográfica. O PDF de um recibo já emitido não é regenerado. Publicar emitirRecibo e finalizarRecibo juntos para que emissão e retomada usem o mesmo modelo.

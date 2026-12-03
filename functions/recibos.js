@@ -110,7 +110,7 @@ function criarFuncoesRecibos(validarAdministrador) {
         condominioId: String(os.condominioId || os.condominio?.id || ""),
         status: "processando", dataEmissao: hoje(), criadoEm: FieldValue.serverTimestamp(),
         emitidoPorUid: req.auth.uid, pdfPath: "recibos/" + reciboId + "/recibo.pdf",
-        fingerprint, vinculoId, vinculos, versaoModelo: 1});
+        fingerprint, vinculoId, vinculos, versaoModelo: 2});
       for (const lock of locks) tx.create(lock, {reciboId, ordemId: d.ordemId, criadoEm: FieldValue.serverTimestamp()});
       tx.update(counter, {ultimoNumero: numero, ultimoDocumentoId: reciboId, atualizadoEm: FieldValue.serverTimestamp()});
     });

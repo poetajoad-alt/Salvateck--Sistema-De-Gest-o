@@ -7,6 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const {METODOS} = require("./recibos-dados");
+const {assinaturaPdf, RESPONSAVEL_ASSINATURA} = require("./recibos-assinatura");
 const navy = "0.055 0.220 0.380";
 const gold = "0.79 0.60 0.19";
 const gray = "0.30 0.33 0.36";
@@ -101,7 +102,15 @@ function criarPdf(r) {
   if (assY<73) throw new Error("Conteúdo excede o espaço do recibo.");
   line(40, assY, 281, assY, gray); line(314, assY, 555, assY, gray);
   t(78, assY-14, "SALVATECK GROUP LTDA.", 10, true);
-  t(337, assY-14, "ASSINATURA DO RESPONSÁVEL", 9, true);
+  // Versão 1: preservar recibos antigos e reservas anteriores à autorização.
+  // Versão 2: assinatura autorizada, desenhada no servidor acima da linha.
+  if (r.versaoModelo === 2) {
+    a.push(assinaturaPdf(341, assY+4, 187, 43));
+    t(350, assY-14, RESPONSAVEL_ASSINATURA.nome, 9, true);
+    t(380, assY-25, RESPONSAVEL_ASSINATURA.cargo, 8, false, gray);
+  } else {
+    t(337, assY-14, "ASSINATURA DO RESPONSÁVEL", 9, true);
+  }
   t(40, 47, "Maringá - PR", 9, false, gray);
   line(40, 38, 555, 38);
   t(40, 25, "SALVATECK GROUP LTDA. | INNOVATION · ENGINEERING · EXCELLENCE · WORLDWIDE", 8, false, gray);
