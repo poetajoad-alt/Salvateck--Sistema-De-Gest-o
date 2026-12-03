@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="auth-checking">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0D3861" />
+  <title>Recibos de pagamento | Salvateck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/detalhes-solicitacao.css?v=1.0.5" />
+  <link rel="stylesheet" href="css/emitir-recibo.css?v=1.0.1" />
+</head>
+<body data-page="emitir-recibo" data-allowed-roles="admin">
+  <main class="details-shell receipt-shell" id="receipt-shell" hidden>
+    <header class="details-header">
+      <a href="ordens.html" class="header-button" id="receipt-back" aria-label="Voltar para a ordem de serviço">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"></path></svg>
+      </a>
+      <div class="details-header__content"><p class="details-header__eyebrow">Salvateck</p><h1>Recibos de pagamento</h1></div>
+      <div class="details-header__logo"><img src="assets/logo.salvateck.png" alt="Salvateck" /></div>
+    </header>
+    <section class="details-hero receipt-hero">
+      <p class="receipt-eyebrow" id="receipt-os-code">Ordem de serviço</p>
+      <h2 id="receipt-os-title">Carregando atendimento...</h2>
+      <p id="receipt-os-status"></p>
+    </section>
+    <p id="receipt-message" class="receipt-message" role="status" aria-live="polite" hidden></p>
+    <section class="details-card receipt-card" id="emitir" hidden>
+      <p class="receipt-eyebrow">Gestão financeira</p>
+      <h2>Emitir Recibo</h2>
+      <p class="receipt-description">Registre exclusivamente valores que já foram recebidos. A emissão não altera o status da OS nem cria ou modifica lançamentos financeiros.</p>
+      <form id="receipt-form" autocomplete="off">
+        <div class="receipt-field">
+          <label for="receipt-payment">Recebimento</label>
+          <select id="receipt-payment" required><option value="">Selecione um recebimento</option></select>
+          <small id="receipt-payment-help">Escolha um pagamento existente ou informe um recebimento manual confirmado.</small>
+        </div>
+        <div class="receipt-field">
+          <label for="receipt-payer">Recebemos de</label>
+          <select id="receipt-payer" required>
+            <option value="cliente">Cliente</option><option value="condominio">Condomínio / empresa</option><option value="outro">Outro pagador</option>
+          </select>
+          <small>Confira se o pagamento foi realizado pelo cliente ou pelo condomínio.</small>
+        </div>
+        <div class="receipt-field">
+          <label for="receipt-name">Nome ou razão social</label>
+          <input id="receipt-name" maxlength="100" required />
+        </div>
+        <div class="receipt-field">
+          <label for="receipt-document">CPF ou CNPJ</label>
+          <input id="receipt-document" maxlength="18" placeholder="Informe o documento do pagador" required />
+        </div>
+        <div class="receipt-fields-grid">
+          <div class="receipt-field">
+            <label for="receipt-amount">Valor recebido (R$)</label>
+            <input id="receipt-amount" inputmode="decimal" placeholder="0,00" maxlength="18" aria-describedby="receipt-amount-help" required />
+            <small id="receipt-amount-help">Selecione o recebimento.</small>
+          </div>
+          <div class="receipt-field">
+            <label for="receipt-date">Data do pagamento</label>
+            <div class="receipt-date-wrap">
+              <input type="date" id="receipt-date" aria-describedby="receipt-date-help" required />
+              <button type="button" id="receipt-date-picker" class="receipt-date-picker" aria-label="Abrir calendário" hidden>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+              </button>
+            </div>
+            <small id="receipt-date-help">Selecione o recebimento.</small>
+          </div>
+        </div>
+        <div class="receipt-field">
+          <label for="receipt-reference">Referente a</label>
+          <textarea id="receipt-reference" rows="3" maxlength="180" required></textarea>
+          <small>Identifique a entrada, parcela ou serviço, quando aplicável.</small>
+        </div>
+        <div class="receipt-field">
+          <label for="receipt-method">Forma de pagamento</label>
+          <select id="receipt-method" required>
+            <option value="">Selecione</option><option value="pix">PIX</option><option value="dinheiro">Dinheiro</option>
+            <option value="transferencia">Transferência</option><option value="cartao">Cartão</option>
+            <option value="boleto">Boleto</option><option value="outro">Outro</option>
+          </select>
+        </div>
+        <div class="receipt-field" id="receipt-other-wrap" hidden>
+          <label for="receipt-other">Especifique a forma de pagamento</label>
+          <input id="receipt-other" maxlength="50" />
+        </div>
+        <label class="receipt-check"><input type="checkbox" id="receipt-confirmed" required /> Confirmo que este valor foi efetivamente recebido pela Salvateck.</label>
+        <p class="receipt-note">O número será atribuído automaticamente ao confirmar a emissão. O PDF incluirá a assinatura do responsável da Salvateck.</p>
+        <button class="receipt-btn receipt-btn-primary" type="submit" id="receipt-review">Revisar recibo</button>
+      </form>
+    </section>
+    <section class="details-card receipt-card" id="historico">
+      <p class="receipt-eyebrow">Histórico financeiro</p><h2>Recibos emitidos</h2>
+      <p class="receipt-description">Consulte os documentos registrados nesta OS. Recibos cancelados permanecem no histórico.</p>
+      <div class="receipt-total"><span>Total em recibos válidos</span><strong id="receipt-total">—</strong><small id="receipt-count">Carregando...</small></div>
+      <div id="receipt-list" class="receipt-list" aria-live="polite"></div>
+      <button type="button" class="receipt-btn receipt-btn-secondary" id="receipt-refresh">Atualizar histórico</button>
+    </section>
+  </main>
+  <dialog id="receipt-review-dialog" class="receipt-dialog">
+    <h2>Confirme a emissão</h2><p>Confira os dados. Depois de emitido, o documento não poderá ser editado.</p>
+    <dl id="receipt-summary" class="receipt-summary"></dl>
+    <div class="receipt-actions">
+      <button type="button" id="receipt-review-close" class="receipt-btn receipt-btn-secondary">Voltar</button>
+      <button type="button" id="receipt-issue" class="receipt-btn receipt-btn-primary">Confirmar e emitir</button>
+    </div>
+  </dialog>
+  <dialog id="receipt-pdf-dialog" class="receipt-dialog">
+    <h2 id="receipt-pdf-title">Recibo de pagamento</h2>
+    <p>O arquivo original está pronto para visualizar, baixar ou compartilhar.</p>
+    <div class="receipt-actions">
+      <button type="button" id="receipt-view" class="receipt-btn receipt-btn-primary">Visualizar PDF</button>
+      <button type="button" id="receipt-download" class="receipt-btn receipt-btn-secondary">Baixar PDF</button>
+      <button type="button" id="receipt-share" class="receipt-btn receipt-btn-secondary">Compartilhar</button>
+      <button type="button" id="receipt-pdf-close" class="receipt-btn receipt-btn-secondary">Fechar</button>
+    </div>
+    <p id="receipt-pdf-message" role="status" aria-live="polite"></p>
+  </dialog>
+  <dialog id="receipt-cancel-dialog" class="receipt-dialog">
+    <form id="receipt-cancel-form">
+      <h2>Cancelar recibo</h2><p>O número não será reutilizado. O cancelamento do recibo não altera o pagamento nem a OS.</p>
+      <div class="receipt-field"><label for="receipt-cancel-reason">Motivo do cancelamento</label>
+        <textarea id="receipt-cancel-reason" maxlength="180" rows="3" required></textarea></div>
+      <div class="receipt-actions">
+        <button type="button" id="receipt-cancel-close" class="receipt-btn receipt-btn-secondary">Voltar</button>
+        <button type="submit" id="receipt-cancel-confirm" class="receipt-btn receipt-btn-danger">Confirmar cancelamento</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="js/emitir-recibo.js?v=1.0.2"></script>
+</body>
+</html>

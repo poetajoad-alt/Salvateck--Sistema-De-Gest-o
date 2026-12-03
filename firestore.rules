@@ -727,9 +727,9 @@ service cloud.firestore {
 
       allow list: if eAdministrador();
 
-      allow create, delete: if eAdministrador();
+      allow create, delete: if eAdministrador() && contadorId != "recibos";
 
-      allow update: if eAdministrador()
+      allow update: if (eAdministrador() && contadorId != "recibos")
 
         || (
 
@@ -1266,15 +1266,29 @@ match /orcamentosPrivados/{orcamentoId} {
 
 ===================================== */
 
-match /{document=**} {
+// Recibos e reservas são gravados exclusivamente pelo Admin SDK.
+match /recibos/{reciboId} {
+  allow read: if eAdministrador() && usuarioAtual().ativo == true;
+  allow write: if false;
+}
+match /recibosVinculos/{vinculoId} {
+  allow read, write: if false;
+}
+match /{colecao}/{documento}/{resto=**} {
+  function acessoAdministrativoGeral() {
+    return eAdministrador()
+      && colecao != "recibos"
+      && colecao != "recibosVinculos"
+      && !(colecao == "contadores" && documento == "recibos");
+  }
 
-  allow read: if eAdministrador();
+  allow read: if acessoAdministrativoGeral();
 
-  allow create: if eAdministrador()
+  allow create: if acessoAdministrativoGeral()
 
     && !eDocumentoDeOrcamento(request.resource.data);
 
-  allow update: if eAdministrador()
+  allow update: if acessoAdministrativoGeral()
 
     && !("documentoFinal" in resource.data)
 
@@ -1282,7 +1296,7 @@ match /{document=**} {
 
     && !eDocumentoDeOrcamento(request.resource.data);
 
-  allow delete: if eAdministrador()
+  allow delete: if acessoAdministrativoGeral()
 
     && !("documentoFinal" in resource.data);
 

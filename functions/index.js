@@ -3218,3 +3218,6 @@ exports.sincronizarGoogleAgenda = onCall(
     return resultado;
   },
 );
+
+// Emissão de recibos: módulo isolado.
+Object.assign(exports, require("./recibos").criarFuncoesRecibos(validarAdministrador));
