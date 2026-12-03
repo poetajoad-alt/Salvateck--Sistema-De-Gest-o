@@ -33,3 +33,7 @@
 ## Observações
 
 As regras administrativas genéricas do Firestore foram ajustadas para excluir recibos, vínculos e contador de recibos sem retirar as permissões gerais de outras coleções. Validar isso em emulador antes de publicar.
+
+## Preenchimento automático
+
+A OS registra valorSalvateck; data e forma de pagamento ficam em pagamentoEm e formaPagamento do lançamento vinculado em financeiro. Um único recebimento pago sem recibo ativo é selecionado automaticamente; múltiplos exigem escolha. Dados registrados ficam bloqueados. Datas registradas inválidas exigem correção no Financeiro. Sem recebimento pago, sugere-se o modo manual, data atual e valor da OS, editáveis e sujeitos à confirmação explícita do recebimento real. O pagador é sugerido pelo vínculo com cliente/condomínio e pode ser alterado. A referência inclui código e descrição da OS. Nenhuma confirmação é marcada automaticamente.

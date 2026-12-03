@@ -74,14 +74,21 @@ function updateOrderState() {
   $("emitir").hidden=!eligible.has(status);
   $("receipt-review").disabled=!eligible.has(status)||!historyReady||!paymentReady||issuing;
 }
+function selectedPayment() {
+  return payments.find(p=>p.id===$("receipt-payment").value);
+}
+function defaultPayer(p) {
+  if(p&&(p.clienteUid||p.cliente?.id)&&!(p.condominioId||p.condominio?.id))return "cliente";
+  return order.condominioId||order.condominio?.id||condo.nome||order.condominio?.nome?"condominio":"cliente";
+}
 function applyPayer() {
-  const type=$("receipt-payer").value;
+  const type=$("receipt-payer").value, p=selectedPayment();
   if(type==="cliente") {
-    $("receipt-name").value=client.nome||order.cliente?.nome||"";
-    $("receipt-document").value=client.cpf||order.cliente?.cpf||"";
+    $("receipt-name").value=client.nome||order.cliente?.nome||p?.cliente?.nome||"";
+    $("receipt-document").value=client.cpf||order.cliente?.cpf||p?.cliente?.cpf||"";
   } else if(type==="condominio") {
-    $("receipt-name").value=condo.razaoSocial||condo.nome||order.condominio?.nome||"";
-    $("receipt-document").value=condo.cnpj||order.condominio?.cnpj||order.condominioCnpj||"";
+    $("receipt-name").value=condo.razaoSocial||condo.nome||order.condominio?.nome||p?.condominio?.nome||"";
+    $("receipt-document").value=condo.cnpj||order.condominio?.cnpj||order.condominioCnpj||p?.condominio?.cnpj||"";
   } else {
     $("receipt-name").value="";$("receipt-document").value="";
   }
@@ -91,30 +98,65 @@ function updateOther() {
   $("receipt-other-wrap").hidden=!other; $("receipt-other").required=other;
 }
 function paymentOptions() {
-  const select=$("receipt-payment"), old=select.value;
+  const select=$("receipt-payment"),old=select.value;
   select.replaceChildren(new Option("Selecione um recebimento",""));
   const used=new Set(receipts.filter(r=>r.status!=="cancelado"&&r.financeiroId).map(r=>r.financeiroId));
-  for(const p of payments) {
-    if(used.has(p.id))continue;
+  const available=payments.filter(p=>!used.has(p.id));
+  for(const p of available) {
     select.add(new Option(money(Math.round(Number(p.valor)*100))+" · "+formatDate(p.pagamentoEm)+" · "+(p.descricao||"Recebimento"),p.id));
   }
   select.add(new Option("Recebimento manual confirmado","manual"));
-  if(Array.from(select.options).some(o=>o.value===old))select.value=old;
+  const existing=old&&Array.from(select.options).some(o=>o.value===old);
+  if(existing)select.value=old;
+  else if(historyReady&&paymentReady&&available.length===1)select.value=available[0].id;
+  else if(historyReady&&paymentReady&&payments.length===0)select.value="manual";
   else select.value="";
+  if(select.value!==old||!existing)applyPayment();
+  if(!select.value&&available.length>1)$("receipt-payment-help").textContent="Há mais de um pagamento registrado. Escolha a parcela que deseja emitir.";
+  else if(!select.value&&paymentReady&&payments.length&&!available.length)$("receipt-payment-help").textContent="Os pagamentos registrados já possuem recibo. Escolha manual apenas para um recebimento diferente.";
+}
+function openDatePicker() {
+  const date=$("receipt-date");
+  if(date.readOnly||date.disabled)return;
+  date.focus();
+  if(typeof date.showPicker==="function"){
+    try{date.showPicker();}catch{/* Manter a seleção nativa. */}
+  }
+}
+function updateDatePicker() {
+  const date=$("receipt-date"),trigger=$("receipt-date-picker");
+  const custom=typeof date.showPicker==="function"&&!date.readOnly&&!date.disabled;
+  trigger.hidden=!custom;
+  date.classList.toggle("has-picker-button",custom);
 }
 function applyPayment() {
-  const selected=$("receipt-payment").value;
-  const p=payments.find(x=>x.id===selected);
+  const selected=$("receipt-payment").value,p=selectedPayment(),manual=selected==="manual";
   const amount=$("receipt-amount"),date=$("receipt-date"),method=$("receipt-method");
-  amount.readOnly=!!p; date.readOnly=!!p?.pagamentoEm; method.disabled=!!p?.formaPagamento && Object.hasOwn(methods,p.formaPagamento);
-  amount.value=p?formatAmount(Math.round(Number(p.valor)*100)):"";
-  date.value=p?.pagamentoEm||today();
+  const suggested=manual&&payments.length===0&&Number.isFinite(Number(order?.valorSalvateck))&&Number(order.valorSalvateck)>0;
+  amount.readOnly=!!p;
+  amount.value=p?formatAmount(Math.round(Number(p.valor)*100)):suggested?formatAmount(Math.round(Number(order.valorSalvateck)*100)):"";
+  // O lançamento financeiro registra a data em YYYY-MM-DD.
+  date.readOnly=!!p?.pagamentoEm;
+  date.value=p?.pagamentoEm||(manual?today():"");
+  const invalidSavedDate=!!p?.pagamentoEm&&(!date.value||date.value>today());
+  $("receipt-date-help").textContent=invalidSavedDate
+    ?"Data registrada inválida. Corrija o pagamento no Financeiro antes de emitir."
+    :date.readOnly?"Data registrada no financeiro da OS."
+    :p?"Pagamento sem data registrada. Informe a data real do recebimento."
+    :manual?"Data sugerida: hoje. Altere se necessário.":"Selecione o recebimento.";
+  updateDatePicker();
+  method.disabled=!!p?.formaPagamento&&Object.hasOwn(methods,p.formaPagamento);
   method.value=Object.hasOwn(methods,p?.formaPagamento)?p.formaPagamento:"";
   $("receipt-other").value="";
   $("receipt-confirmed").checked=false;
-  $("receipt-payment-help").textContent=selected==="manual"
-    ? "Confirme que este recebimento ainda não possui recibo. Não será criado lançamento no financeiro."
-    : p?"Dados vinculados a um recebimento já registrado no financeiro.":"Escolha um pagamento existente ou informe um recebimento manual confirmado.";
+  $("receipt-amount-help").textContent=p?"Valor efetivamente registrado como recebido."
+    :suggested?"Valor da OS sugerido. Ajuste para o valor efetivamente recebido."
+    :manual?"Informe somente o valor efetivamente recebido.":"Selecione o recebimento.";
+  $("receipt-payment-help").textContent=manual
+    ?"Confirme que este recebimento ainda não possui recibo. Não será criado lançamento no financeiro."
+    :p?"Dados preenchidos pelo pagamento registrado no financeiro da OS.":"Escolha um pagamento existente ou informe um recebimento manual confirmado.";
+  if(p||manual){$("receipt-payer").value=defaultPayer(p);applyPayer();}
+  $("receipt-reference").value=referenceText(p);
   updateOther();
 }
 async function loadPayments() {
@@ -127,6 +169,7 @@ async function loadPayments() {
     const unique=new Map([...q.docs,...legacy.docs].map(s=>[s.id,{...s.data(),id:s.id}]));
     payments=Array.from(unique.values()).filter(p=>p.tipo==="income"&&p.status==="paid"&&Number.isFinite(Number(p.valor))&&Number(p.valor)>0);
     paymentReady=true; paymentOptions();
+    if($("receipt-payment").value)applyPayment();
   } catch(e) { say(errorText(e,"Não foi possível consultar o financeiro."),true); }
   updateOrderState();
 }
@@ -177,7 +220,10 @@ function buildPayload() {
   const p=$("receipt-payment").value;
   if(!p)throw new Error("Selecione o recebimento.");
   if(!$("receipt-confirmed").checked)throw new Error("Confirme que o valor foi recebido.");
-  if(!$("receipt-date").value||$("receipt-date").value>today())throw new Error("Informe uma data de pagamento válida.");
+  if(!$("receipt-date").value||$("receipt-date").value>today())throw new Error("Informe uma data de pagamento válida. Se estiver bloqueada, corrija o lançamento no Financeiro.");
+  const linked=selectedPayment();
+  if(linked?.pagamentoEm&&linked.pagamentoEm!==$("receipt-date").value)throw new Error("Corrija a data do pagamento no Financeiro antes de emitir.");
+  if(linked?.formaPagamento&&!Object.hasOwn(methods,linked.formaPagamento))throw new Error("Corrija a forma de pagamento no Financeiro antes de emitir.");
   return {ordemId:osId,financeiroId:p==="manual"?"":p,
     pagador:{tipo:$("receipt-payer").value,nome:$("receipt-name").value.trim(),documento:$("receipt-document").value.trim()},
     valorCentavos:cents,referenteA:$("receipt-reference").value.trim(),formaPagamento:$("receipt-method").value,
@@ -206,8 +252,9 @@ $("receipt-issue").addEventListener("click",async()=>{
     const result=await call("emitirRecibo",{...pending,chave:key()});
     clearKey();pending=null;
     $("receipt-review-dialog").close();
-    $("receipt-form").reset();applyPayer();applyPayment();
-    $("receipt-reference").value=referenceText();
+    $("receipt-form").reset();
+    $("receipt-payer").value=defaultPayer();
+    applyPayer();applyPayment();
     say("Recibo nº "+String(result.numero).padStart(3,"0")+" emitido com sucesso.");
     await loadHistory(); $("historico").scrollIntoView({behavior:"smooth"});
   }catch(e){
@@ -222,6 +269,8 @@ $("receipt-review-dialog").addEventListener("cancel",e=>{if(issuing)e.preventDef
 $("receipt-review-close").addEventListener("click",()=>$("receipt-review-dialog").close());
 $("receipt-payer").addEventListener("change",applyPayer);
 $("receipt-payment").addEventListener("change",applyPayment);
+$("receipt-date").addEventListener("click",openDatePicker);
+$("receipt-date-picker").addEventListener("click",openDatePicker);
 $("receipt-method").addEventListener("change",updateOther);
 $("receipt-refresh").addEventListener("click",async()=>{
   if(!order)return;
@@ -277,8 +326,13 @@ $("receipt-cancel-form").addEventListener("submit",async e=>{
   finally{b.disabled=false;$("receipt-cancel-close").disabled=false;}
 });
 $("receipt-cancel-dialog").addEventListener("cancel",e=>{if($("receipt-cancel-confirm").disabled)e.preventDefault();});
-function referenceText(){
-  return order.origem?.codigoOrcamento?"Orçamento "+order.origem.codigoOrcamento:"Ordem de serviço "+(order.codigo||osId);
+function referenceText(p){
+  const parts=["Ordem de serviço "+(order.codigo||osId)];
+  if(order.origem?.codigoOrcamento)parts.push("Orçamento "+order.origem.codigoOrcamento);
+  const title=String(order.titulo||order.servicoPrincipal||"").trim(),description=String(p?.descricao||"").trim();
+  if(title)parts.push(title);
+  if(description&&description!==title)parts.push(description);
+  return parts.join(" — ").slice(0,180);
 }
 async function init(){
   const session=await window.salvateckSessionReady;
@@ -296,8 +350,8 @@ async function init(){
     const clientId=order.clienteUid||order.cliente?.id||"";
     const condoId=order.condominioId||order.condominio?.id||"";
     [client,condo]=await Promise.all([readOptional("usuarios",clientId),readOptional("condominios",condoId)]);
-    if(!order.cliente?.nome&&!client.nome&&condoId)$("receipt-payer").value="condominio";
-    applyPayer();$("receipt-reference").value=referenceText();$("receipt-date").value=today();
+    $("receipt-payer").value=defaultPayer();
+    applyPayer();$("receipt-reference").value=referenceText();updateDatePicker();
     await loadHistory();
     if(eligible.has(norm(order.status)))await loadPayments();
     if(location.hash==="#historico")$("historico").scrollIntoView();

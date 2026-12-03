@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/detalhes-solicitacao.css?v=1.0.5" />
-  <link rel="stylesheet" href="css/emitir-recibo.css?v=1.0.0" />
+  <link rel="stylesheet" href="css/emitir-recibo.css?v=1.0.1" />
 </head>
 <body data-page="emitir-recibo" data-allowed-roles="admin">
   <main class="details-shell receipt-shell" id="receipt-shell" hidden>
@@ -42,6 +42,7 @@
           <select id="receipt-payer" required>
             <option value="cliente">Cliente</option><option value="condominio">Condomínio / empresa</option><option value="outro">Outro pagador</option>
           </select>
+          <small>Confira se o pagamento foi realizado pelo cliente ou pelo condomínio.</small>
         </div>
         <div class="receipt-field">
           <label for="receipt-name">Nome ou razão social</label>
@@ -54,11 +55,18 @@
         <div class="receipt-fields-grid">
           <div class="receipt-field">
             <label for="receipt-amount">Valor recebido (R$)</label>
-            <input id="receipt-amount" inputmode="decimal" placeholder="0,00" maxlength="18" required />
+            <input id="receipt-amount" inputmode="decimal" placeholder="0,00" maxlength="18" aria-describedby="receipt-amount-help" required />
+            <small id="receipt-amount-help">Selecione o recebimento.</small>
           </div>
           <div class="receipt-field">
             <label for="receipt-date">Data do pagamento</label>
-            <input type="date" id="receipt-date" required />
+            <div class="receipt-date-wrap">
+              <input type="date" id="receipt-date" aria-describedby="receipt-date-help" required />
+              <button type="button" id="receipt-date-picker" class="receipt-date-picker" aria-label="Abrir calendário" hidden>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+              </button>
+            </div>
+            <small id="receipt-date-help">Selecione o recebimento.</small>
           </div>
         </div>
         <div class="receipt-field">
@@ -121,6 +129,6 @@
       </div>
     </form>
   </dialog>
-  <script type="module" src="js/emitir-recibo.js?v=1.0.0"></script>
+  <script type="module" src="js/emitir-recibo.js?v=1.0.1"></script>
 </body>
 </html>
