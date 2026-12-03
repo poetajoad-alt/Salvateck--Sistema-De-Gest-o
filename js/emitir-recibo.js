@@ -14,7 +14,12 @@ const eligible = new Set(["agendada","agendado","concluida","concluido","finaliz
 const norm = (v) => String(v || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const money = (c) => (c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const formatAmount = (c) => (c/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
-const formatDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d||"") ? d.split("-").reverse().join("/") : "Não informada";
+function validPaymentDate(value) {
+  if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  const d=new Date(value+"T12:00:00Z");
+  return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===value&&value<=today();
+}
+const formatDate = (d) => validPaymentDate(d) ? d.split("-").reverse().join("/") : "Não informada";
 const today = () => {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
   return p.year+"-"+p.month+"-"+p.day;
@@ -135,15 +140,15 @@ function applyPayment() {
   const suggested=manual&&payments.length===0&&Number.isFinite(Number(order?.valorSalvateck))&&Number(order.valorSalvateck)>0;
   amount.readOnly=!!p;
   amount.value=p?formatAmount(Math.round(Number(p.valor)*100)):suggested?formatAmount(Math.round(Number(order.valorSalvateck)*100)):"";
-  // O lançamento financeiro registra a data em YYYY-MM-DD.
-  date.readOnly=!!p?.pagamentoEm;
-  date.value=p?.pagamentoEm||(manual?today():"");
-  const invalidSavedDate=!!p?.pagamentoEm&&(!date.value||date.value>today());
-  $("receipt-date-help").textContent=invalidSavedDate
-    ?"Data registrada inválida. Corrija o pagamento no Financeiro antes de emitir."
-    :date.readOnly?"Data registrada no financeiro da OS."
-    :p?"Pagamento sem data registrada. Informe a data real do recebimento."
-    :manual?"Data sugerida: hoje. Altere se necessário.":"Selecione o recebimento.";
+  // A data do recibo é declarada pelo administrador, nunca pela agenda da OS.
+  // Um registro financeiro válido serve apenas como sugestão.
+  const recordedDate=validPaymentDate(p?.pagamentoEm)?p.pagamentoEm:"";
+  date.readOnly=false;
+  date.disabled=false;
+  date.value=recordedDate||today();
+  $("receipt-date-help").textContent=recordedDate
+    ?"Data sugerida pelo financeiro. Altere se necessário."
+    :"Data de hoje sugerida. Informe a data real em que o valor foi recebido.";
   updateDatePicker();
   method.disabled=!!p?.formaPagamento&&Object.hasOwn(methods,p.formaPagamento);
   method.value=Object.hasOwn(methods,p?.formaPagamento)?p.formaPagamento:"";
@@ -220,9 +225,8 @@ function buildPayload() {
   const p=$("receipt-payment").value;
   if(!p)throw new Error("Selecione o recebimento.");
   if(!$("receipt-confirmed").checked)throw new Error("Confirme que o valor foi recebido.");
-  if(!$("receipt-date").value||$("receipt-date").value>today())throw new Error("Informe uma data de pagamento válida. Se estiver bloqueada, corrija o lançamento no Financeiro.");
+  if(!validPaymentDate($("receipt-date").value))throw new Error("Informe uma data de pagamento válida, não posterior a hoje.");
   const linked=selectedPayment();
-  if(linked?.pagamentoEm&&linked.pagamentoEm!==$("receipt-date").value)throw new Error("Corrija a data do pagamento no Financeiro antes de emitir.");
   if(linked?.formaPagamento&&!Object.hasOwn(methods,linked.formaPagamento))throw new Error("Corrija a forma de pagamento no Financeiro antes de emitir.");
   return {ordemId:osId,financeiroId:p==="manual"?"":p,
     pagador:{tipo:$("receipt-payer").value,nome:$("receipt-name").value.trim(),documento:$("receipt-document").value.trim()},
@@ -270,6 +274,10 @@ $("receipt-review-close").addEventListener("click",()=>$("receipt-review-dialog"
 $("receipt-payer").addEventListener("change",applyPayer);
 $("receipt-payment").addEventListener("change",applyPayment);
 $("receipt-date").addEventListener("click",openDatePicker);
+$("receipt-date").addEventListener("change",()=>{
+  $("receipt-confirmed").checked=false;
+  if(validPaymentDate($("receipt-date").value)&&$("receipt-message").textContent.startsWith("Informe uma data de pagamento válida"))$("receipt-message").hidden=true;
+});
 $("receipt-date-picker").addEventListener("click",openDatePicker);
 $("receipt-method").addEventListener("change",updateOther);
 $("receipt-refresh").addEventListener("click",async()=>{
@@ -332,7 +340,7 @@ function referenceText(p){
   const title=String(order.titulo||order.servicoPrincipal||"").trim(),description=String(p?.descricao||"").trim();
   if(title)parts.push(title);
   if(description&&description!==title)parts.push(description);
-  return parts.join(" — ").slice(0,180);
+  return parts.join(" - ").slice(0,180);
 }
 async function init(){
   const session=await window.salvateckSessionReady;
@@ -351,7 +359,8 @@ async function init(){
     const condoId=order.condominioId||order.condominio?.id||"";
     [client,condo]=await Promise.all([readOptional("usuarios",clientId),readOptional("condominios",condoId)]);
     $("receipt-payer").value=defaultPayer();
-    applyPayer();$("receipt-reference").value=referenceText();updateDatePicker();
+    applyPayer();$("receipt-reference").value=referenceText();
+    $("receipt-date").value=today();updateDatePicker();
     await loadHistory();
     if(eligible.has(norm(order.status)))await loadPayments();
     if(location.hash==="#historico")$("historico").scrollIntoView();

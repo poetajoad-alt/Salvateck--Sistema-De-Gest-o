@@ -5,7 +5,7 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {getStorage} = require("firebase-admin/storage");
-const {podeEmitir, hash, texto, id, hoje, validarEntrada} = require("./recibos-dados");
+const {podeEmitir, hash, texto, id, hoje, validarEntrada, pagamentoVinculadoValido} = require("./recibos-dados");
 const {criarPdf} = require("./recibos-pdf");
 
 function criarFuncoesRecibos(validarAdministrador) {
@@ -98,11 +98,7 @@ function criarFuncoesRecibos(validarAdministrador) {
       if (reservas.some((l) => l.exists)) throw new HttpsError("already-exists", "Já existe recibo para este recebimento. Consulte o histórico.");
       if (fref) {
         const p = f?.data();
-        if (!f?.exists || p.tipo !== "income" || p.status !== "paid" ||
-            String(p.ordemId || p.ordem?.id || "") !== d.ordemId ||
-            Math.round(Number(p.valor) * 100) !== d.valorCentavos ||
-            (p.pagamentoEm && p.pagamentoEm !== d.dataPagamento) ||
-            (p.formaPagamento && p.formaPagamento !== d.formaPagamento)) {
+        if (!f?.exists || !pagamentoVinculadoValido(p, d)) {
           throw new HttpsError("failed-precondition", "O recebimento financeiro foi alterado ou não pertence à OS. Atualize a tela.");
         }
       }

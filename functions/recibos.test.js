@@ -3,7 +3,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {podeEmitir, porExtenso, documentoValido, validarEntrada, hoje} = require("./recibos-dados");
+const {podeEmitir, porExtenso, documentoValido, validarEntrada, hoje, pagamentoVinculadoValido} = require("./recibos-dados");
 const {criarPdf} = require("./recibos-pdf");
 test("status permitido e bloqueado", () => {
   for (const s of ["agendada", "concluída", "finalizada"]) assert.equal(podeEmitir(s), true);
@@ -39,4 +39,18 @@ test("PDF A4 uma página, xref válido e logotipo", ()=>{
   assert.ok(s.includes(Buffer.from("R$ 3.600,00", "latin1").toString("hex")));
   const max=criarPdf({...validarEntrada({...exemplo, pagador: {...exemplo.pagador, nome: "W".repeat(100)}, referenteA: "W".repeat(180), valorCentavos: 99999999999, formaPagamento: "outro", detalhePagamento: "W".repeat(50)}), numero: 999999999, dataEmissao: hoje()});
   assert.ok(max.length>10000);
+});
+
+test("data livre no recibo vinculado, preservando valor, OS e forma", () => {
+  const d = validarEntrada({...exemplo, financeiroId: "fin1", dataPagamento: "2025-01-02", referenteA: "OS-0026 - Manutenção"});
+  const p = {tipo: "income", status: "paid", ordemId: "os1", valor: 3600, formaPagamento: "pix"};
+  for (const pagamentoEm of ["", "2025-01-01", "Não informada", {seconds: 1735776000}]) {
+    assert.equal(pagamentoVinculadoValido({...p, pagamentoEm}, d), true);
+  }
+  assert.equal(pagamentoVinculadoValido({...p, valor: 150}, d), false);
+  assert.equal(pagamentoVinculadoValido({...p, ordemId: "outra"}, d), false);
+  assert.equal(pagamentoVinculadoValido({...p, status: "pending"}, d), false);
+  assert.equal(pagamentoVinculadoValido({...p, formaPagamento: "dinheiro"}, d), false);
+  assert.throws(() => validarEntrada({...d, confirmado: true, dataPagamento: "2025-02-30"}));
+  assert.throws(() => validarEntrada({...d, confirmado: true, dataPagamento: ""}));
 });

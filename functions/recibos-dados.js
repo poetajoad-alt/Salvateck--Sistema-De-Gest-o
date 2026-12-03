@@ -38,6 +38,13 @@ function dataValida(s) {
   const d = new Date(s + "T12:00:00Z");
   return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s && s <= hoje();
 }
+// A data efetiva é informada e confirmada na emissão; não altera o Financeiro.
+function pagamentoVinculadoValido(p, d) {
+  return !!p && p.tipo === "income" && p.status === "paid" &&
+    String(p.ordemId || p.ordem?.id || "") === d.ordemId &&
+    Math.round(Number(p.valor) * 100) === d.valorCentavos &&
+    (!p.formaPagamento || p.formaPagamento === d.formaPagamento);
+}
 function documentoValido(valor) {
   const d = String(valor || "").toUpperCase().replace(/[.\-/\s]/g, "");
   if (/^(\d)\1+$/.test(d)) return "";
@@ -120,4 +127,4 @@ function validarEntrada(data) {
     valorCentavos, valorPorExtenso, referenteA, formaPagamento, detalhePagamento,
     dataPagamento: data.dataPagamento};
 }
-module.exports = {METODOS, podeEmitir, hash, texto, id, hoje, dataValida, documentoValido, porExtenso, validarEntrada};
+module.exports = {METODOS, podeEmitir, hash, texto, id, hoje, dataValida, documentoValido, porExtenso, validarEntrada, pagamentoVinculadoValido};
