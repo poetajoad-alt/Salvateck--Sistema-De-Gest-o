@@ -83,3 +83,19 @@ test("assinatura vetorial do orçamento preservada no modelo 2", () => {
   const pos = Number(max.match(/startxref\n(\d+)\n%%EOF/)[1]);
   assert.equal(max.slice(pos, pos + 4), "xref");
 });
+
+test("recibo avulso exige origem explícita e não permite vínculos", () => {
+  const avulso = {...exemplo, ordemId: "", financeiroId: "", avulso: true, pagador: {...exemplo.pagador, tipo: "outro"}};
+  const d = validarEntrada(avulso);
+  assert.equal(d.avulso, true);
+  assert.equal(d.ordemId, "");
+  assert.equal(d.financeiroId, "");
+  assert.throws(() => validarEntrada({...avulso, avulso: undefined}));
+  assert.throws(() => validarEntrada({...avulso, avulso: "true"}));
+  assert.throws(() => validarEntrada({...avulso, ordemId: "os1"}));
+  assert.throws(() => validarEntrada({...avulso, financeiroId: "p1"}));
+  assert.throws(() => validarEntrada({...avulso, confirmado: false}));
+  assert.throws(() => validarEntrada({...avulso, pagador: {...avulso.pagador, documento: "00000000000"}}));
+  assert.deepEqual(validarEntrada({...exemplo, avulso: false}), validarEntrada(exemplo));
+  assert.ok(criarPdf({...d, numero: 60, dataEmissao: hoje(), versaoModelo: 2}).toString("latin1").includes("/Count 1"));
+});

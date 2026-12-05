@@ -70,7 +70,7 @@ function criarFuncoesRecibos(validarAdministrador) {
     const reciboId = hash(req.auth.uid + "|" + chave);
     const ref = refRecibo(reciboId);
     const counter = db.collection("contadores").doc("recibos");
-    const ordem = db.collection("ordens").doc(d.ordemId);
+    const ordem = d.avulso ? null : db.collection("ordens").doc(d.ordemId);
     const fref = d.financeiroId ? db.collection("financeiro").doc(d.financeiroId) : null;
     // Para recebimentos manuais idênticos, exigir referência distinta para parcelas legítimas.
     const conteudoId = hash("recebimento|" + JSON.stringify([d.ordemId, d.pagador.documento, d.valorCentavos,
@@ -88,10 +88,10 @@ function criarFuncoesRecibos(validarAdministrador) {
         if (anterior.data().status === "cancelado") throw new HttpsError("failed-precondition", "Este recibo foi cancelado.");
         return;
       }
-      const [o, c, f, ...reservas] = await Promise.all([tx.get(ordem), tx.get(counter), fref ? tx.get(fref) : Promise.resolve(null), ...locks.map((lock) => tx.get(lock))]);
-      if (!o.exists) throw new HttpsError("not-found", "Ordem de serviço não encontrada.");
-      const os = o.data();
-      if (!podeEmitir(os.status)) throw new HttpsError("failed-precondition", "Somente ordens agendadas ou concluídas podem emitir recibo.");
+      const [o, c, f, ...reservas] = await Promise.all([ordem ? tx.get(ordem) : Promise.resolve(null), tx.get(counter), fref ? tx.get(fref) : Promise.resolve(null), ...locks.map((lock) => tx.get(lock))]);
+      if (!d.avulso && !o?.exists) throw new HttpsError("not-found", "Ordem de serviço não encontrada.");
+      const os = o?.data() || {};
+      if (!d.avulso && !podeEmitir(os.status)) throw new HttpsError("failed-precondition", "Somente ordens agendadas ou concluídas podem emitir recibo.");
       if (!c.exists || !Number.isSafeInteger(c.data().ultimoNumero) || c.data().ultimoNumero < 0 || c.data().ultimoNumero >= 999999999) {
         throw new HttpsError("failed-precondition", "A sequência de recibos ainda não foi configurada pela administração.");
       }

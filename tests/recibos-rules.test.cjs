@@ -24,6 +24,7 @@ test("regras dos recibos e regressão administrativa — emuladores", async () =
       }
       await setDoc(doc(db,"ordens","os1"),{ status:"agendada",clienteUid:"cliente" });
       await setDoc(doc(db,"recibos","r1"),{ ordemId:"os1",numero:58,status:"emitido" });
+      await setDoc(doc(db,"recibos","avulso1"),{ ordemId:"",avulso:true,numero:59,status:"emitido" });
       await setDoc(doc(db,"recibosVinculos","v1"),{ reciboId:"r1" });
       await setDoc(doc(db,"contadores","recibos"),{ ultimoNumero:58 });
       await setDoc(doc(db,"contadores","ordens"),{ ultimoNumero:10 });
@@ -34,14 +35,21 @@ test("regras dos recibos e regressão administrativa — emuladores", async () =
     const admin = env.authenticatedContext("admin");
     const adb = admin.firestore();
     await assertSucceeds(getDoc(doc(adb,"recibos","r1")));
+    await assertSucceeds(getDoc(doc(adb,"recibos","avulso1")));
+    const all = await assertSucceeds(getDocs(collection(adb,"recibos")));
+    if(all.size!==2)throw new Error("Central deve listar ambos os tipos de recibo.");
     await assertSucceeds(getDocs(query(collection(adb,"recibos"),where("ordemId","==","os1"))));
     for(const uid of ["inativo","cliente","funcionario"]) {
       const db=env.authenticatedContext(uid).firestore();
       await assertFails(getDoc(doc(db,"recibos","r1")));
+      await assertFails(getDoc(doc(db,"recibos","avulso1")));
+      await assertFails(getDocs(collection(db,"recibos")));
       await assertFails(getDocs(query(collection(db,"recibos"),where("ordemId","==","os1"))));
       await assertFails(setDoc(doc(db,"recibos","r2"),{numero:59,ordemId:"os1"}));
     }
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),"recibos","r1")));
+    await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(),"recibos")));
+    await assertFails(setDoc(doc(adb,"recibos","avulso2"),{ordemId:"",avulso:true,numero:60}));
     await assertFails(setDoc(doc(adb,"recibos","r2"),{numero:59,ordemId:"os1"}));
     await assertFails(updateDoc(doc(adb,"recibos","r1"),{numero:100}));
     await assertFails(deleteDoc(doc(adb,"recibos","r1")));

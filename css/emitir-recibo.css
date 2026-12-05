@@ -57,3 +57,28 @@
 .receipt-date-wrap input.has-picker-button::-webkit-calendar-picker-indicator { display:none; }
 .receipt-date-picker { position:absolute;right:3px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:#0d3861;cursor:pointer; }
 .receipt-date-picker:focus-visible { outline:2px solid #0d3861;outline-offset:-3px; }
+
+/* Central de Recibos: filtros rápidos no padrão das Ordens de Serviço. */
+#receipt-central-actions { padding:0; background:transparent; border:0; box-shadow:none; }
+.receipt-quick-filters { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px; }
+.receipt-filter-card { display:flex;align-items:center;text-align:left;gap:10px;min-width:0;min-height:76px;padding:12px;border:1px solid rgba(43,47,51,.1);border-radius:var(--radius-medium,16px);background:#f9f9f9;color:#2b2f33;box-shadow:var(--shadow-card);cursor:pointer; }
+.receipt-filter-card:disabled { opacity:.65;cursor:wait; }
+.receipt-filter-card:focus-visible,.receipt-filter-close:focus-visible { outline:2px solid #dd9a17;outline-offset:3px; }
+.receipt-filter-icon { flex:0 0 auto;width:39px;height:39px;display:grid;place-items:center;border-radius:13px;background:rgba(221,154,23,.17);color:#0d3861; }
+.receipt-filter-icon svg { width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+.receipt-filter-copy { display:flex;flex-direction:column;gap:3px;min-width:0; }
+.receipt-filter-copy span { font-size:.78rem;font-weight:700;line-height:1.3;overflow-wrap:normal;color:#59646e; }
+.receipt-filter-copy strong { font-size:1.25rem;font-weight:800;line-height:1.2;color:#0d3861; }
+.receipt-filter-card.is-active { color:#f9f9f9;background:#0d3861;border-color:rgba(221,154,23,.72);box-shadow:0 0 0 2px rgba(221,154,23,.16),0 12px 24px rgba(13,56,97,.24); }
+.receipt-filter-card.is-active .receipt-filter-icon { color:#0d3861;background:#dd9a17; }
+.receipt-filter-card.is-active .receipt-filter-copy span { color:rgba(249,249,249,.9); }
+.receipt-filter-card.is-active .receipt-filter-copy strong { color:#dd9a17; }
+.receipt-filter-hint { margin:0 0 14px; }
+.receipt-results-heading { display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 12px; }
+.receipt-results-heading h3 { color:#0d3861;font-size:1.05rem;margin:0; }
+.receipt-filter-close { font:inherit;font-weight:700;color:#0d3861;background:transparent;border:0;padding:10px;cursor:pointer; }
+#receipt-more { margin-bottom:12px; }
+#receipt-results:not([hidden]) { margin-bottom:12px; }
+@media(max-width:480px) { .receipt-filter-card { gap:8px;padding:9px; } .receipt-filter-icon { width:34px;height:34px; } }
+@media(max-width:340px) { .receipt-filter-card { gap:6px;padding:8px; } .receipt-filter-icon { width:27px;height:27px; } .receipt-filter-icon svg { width:17px;height:17px; } }
+@media(min-width:650px) { .receipt-quick-filters { grid-template-columns:repeat(3,minmax(0,1fr)); } }

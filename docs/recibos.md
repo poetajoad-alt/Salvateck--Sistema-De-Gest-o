@@ -2,7 +2,7 @@
 
 ## Regras de negócio
 
-- Administradores ativos emitem somente em OS agendadas ou concluídas. A regra é validada novamente no servidor.
+- Administradores ativos emitem recibos vinculados somente em OS agendadas ou concluídas, ou recibos avulsos explicitamente sem OS e sem lançamento financeiro. A regra é validada novamente no servidor.
 - O histórico permanece acessível ao administrador em qualquer status.
 - Um lançamento de receita pago e vinculado à OS pode originar um recibo válido; cancelamento libera o vínculo para reemissão com novo número.
 - Recebimento manual exige confirmação explícita e não cria/edita dados financeiros. Para recebimentos idênticos (inclusive entre emissão manual e vinculada), diferencie a referência (por exemplo, parcela 1 e parcela 2).
@@ -41,3 +41,11 @@ A OS registra valorSalvateck; data e forma de pagamento ficam em pagamentoEm e f
 ## Assinatura do responsável
 
 O modelo 2 reutiliza os mesmos contornos vetoriais e identificação de js/pdf-assinatura.js (PDF de orçamento), empacotados em functions/recibos-assinatura.js porque o Firebase publica somente functions/. Não é necessário acessar imagem remota nem incluir dependência. O teste compara os dados vetoriais com a fonte do orçamento. Atualizar ambos os módulos se a assinatura mudar. A assinatura visual não equivale a uma assinatura digital criptográfica. O PDF de um recibo já emitido não é regenerado. Publicar emitirRecibo e finalizarRecibo juntos para que emissão e retomada usem o mesmo modelo.
+
+## Central de Recibos e emissão avulsa
+
+O card Recibos (somente administrador) abre emitir-recibo.html sem parâmetro os. O mesmo formulário é usado para emissão avulsa, com pagador, CPF/CNPJ, valor, referência, forma e data preenchidos manualmente. O modo avulso exige avulso: true e ordemId/financeiroId vazios; a ausência acidental de OS em chamadas vinculadas continua inválida. O contador, coleção, PDF privado, confirmação, idempotência, bloqueio de recebimentos idênticos dentro da mesma origem/OS, retomada e cancelamento são compartilhados. Não cria OS, cadastro ou financeiro. O histórico global consulta recibos autorizados do servidor, permite busca, filtros por origem/status, exibe total dos filtros e renderiza em lotes de 30 (a consulta ainda lê a coleção inteira; considerar paginação de servidor quando crescer). Registros anteriores sem avulso são classificados pelo ordemId. Acesso pela OS permanece restrito ao seu histórico. Não reinicializar o contador. Publicar as funções emitirRecibo e finalizarRecibo a partir da branch atualizada antes do frontend. Nenhuma alteração nas regras de produção é necessária. Assinatura e layout do PDF não foram modificados.
+
+### Filtros rápidos da central
+
+A lista começa recolhida e é exibida após selecionar um dos seis cartões: Todos, Emitidos, Em processamento, Cancelados, Avulsos e Vinculados à OS. Os contadores representam o histórico completo, inclusive registros cancelados. A busca e o total aparecem dentro da categoria selecionada; clicar novamente no cartão ativo ou em Recolher fecha os resultados. Após emitir, os filtros são atualizados e a lista volta a ficar recolhida. O histórico da tela vinculada à OS mantém o comportamento anterior.

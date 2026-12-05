@@ -147,6 +147,12 @@ const profileConfig = {
         icon: "wallet",
       },
       {
+        title: "Recibos",
+        description: "Emita, gerencie e compartilhe recibos de pagamento.",
+        target: "emitir-recibo.html",
+        icon: "receipt",
+      },
+      {
         title: "Dashboard",
         description: "Acompanhe indicadores operacionais e financeiros.",
         target: "dashboard.html?perfil=admin",
@@ -286,6 +292,13 @@ const icons = {
       <path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"></path>
       <path d="M15 3v5h4"></path>
       <path d="M8 12h8M8 16h5"></path>
+    </svg>
+  `,
+
+  receipt: `
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 3l2 2 3-2 2 2 2-2 3 2 2-2v18l-2-2-3 2-2-2-2 2-3-2-2 2V3Z"></path>
+      <path d="M8 9h8M8 13h8M8 17h4"></path>
     </svg>
   `,
 

@@ -58,7 +58,7 @@ firebase.messaging();
 
 const CACHE_PREFIX = "salvateck-pwa";
 
-const CACHE_VERSION = "v1.0.9";
+const CACHE_VERSION = "v1.0.14";
 
 const STATIC_CACHE = `${CACHE_PREFIX}-static-${CACHE_VERSION}`;
 
