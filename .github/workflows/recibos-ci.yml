@@ -7,12 +7,14 @@ on:
       - 'storage.rules'
       - 'emitir-recibo.html'
       - 'js/emitir-recibo.js'
+      - 'js/principal.js'
+      - 'principal.html'
       - 'detalhes-solicitacao.html'
       - 'js/detalhes-solicitacao.js'
       - 'tests/recibos-rules.test.cjs'
       - '.github/workflows/recibos-ci.yml'
   push:
-    branches: [feat/emissao-recibos]
+    branches: [feat/emissao-recibos, feat/recibos-avulsos]
 permissions:
   contents: read
 jobs:
@@ -35,9 +37,10 @@ jobs:
           node --check functions/recibos-dados.js
           node --check functions/recibos-pdf.js
           node --input-type=module --check < js/emitir-recibo.js
+          node --input-type=module --check < js/principal.js
           node --input-type=module --check < js/detalhes-solicitacao.js
           node --check service-worker.js
-          node --test functions/recibos.test.js
+          node --test functions/recibos.test.js functions/recibos-fluxo.test.js
       - name: Dependências de teste (somente CI)
         run: npm install --no-save --package-lock=false firebase @firebase/rules-unit-testing firebase-tools
       - name: Segurança Firestore e Storage — projeto demo

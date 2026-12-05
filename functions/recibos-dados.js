@@ -106,8 +106,11 @@ function porExtenso(centavos) {
   return s[0].toUpperCase() + s.slice(1) + ".";
 }
 function validarEntrada(data) {
-  const ordemId = id(data.ordemId, "Ordem");
+  if (data.avulso !== undefined && typeof data.avulso !== "boolean") throw new Error("Origem do recibo inválida.");
+  const avulso = data.avulso === true;
+  const ordemId = id(data.ordemId, "Ordem", avulso);
   const financeiroId = id(data.financeiroId, "Pagamento", true);
+  if (avulso && (ordemId || financeiroId)) throw new Error("Recibo avulso não pode possuir vínculo com OS ou Financeiro.");
   const chave = id(data.chave, "Chave");
   if (!/^[a-f0-9-]{36}$/i.test(chave)) throw new Error("Chave de emissão inválida.");
   const tipo = data.pagador?.tipo;
@@ -123,7 +126,8 @@ function validarEntrada(data) {
   const detalhePagamento = formaPagamento === "outro" ? texto(data.detalhePagamento, 50, "Forma de pagamento") : "";
   if (!dataValida(data.dataPagamento)) throw new Error("Data de pagamento inválida ou futura.");
   if (data.confirmado !== true) throw new Error("Confirme o recebimento antes de emitir.");
-  return {ordemId, financeiroId, chave, pagador: {tipo, nome, documento},
+  // Manter a estrutura original para preservar o fingerprint das tentativas vinculadas.
+  return {ordemId, financeiroId, chave, ...(avulso ? {avulso: true} : {}), pagador: {tipo, nome, documento},
     valorCentavos, valorPorExtenso, referenteA, formaPagamento, detalhePagamento,
     dataPagamento: data.dataPagamento};
 }

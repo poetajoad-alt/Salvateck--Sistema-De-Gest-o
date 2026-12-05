@@ -26,18 +26,24 @@
       <h2 id="receipt-os-title">Carregando atendimento...</h2>
       <p id="receipt-os-status"></p>
     </section>
+    <section class="details-card receipt-card" id="receipt-central-actions" hidden>
+      <p class="receipt-eyebrow">Gestão financeira</p>
+      <h2>Central de Recibos</h2>
+      <p class="receipt-description">Emita recibos avulsos e consulte todos os documentos da Salvateck.</p>
+      <button type="button" class="receipt-btn receipt-btn-primary" id="receipt-new">+ Emitir novo recibo</button>
+    </section>
     <p id="receipt-message" class="receipt-message" role="status" aria-live="polite" hidden></p>
     <section class="details-card receipt-card" id="emitir" hidden>
       <p class="receipt-eyebrow">Gestão financeira</p>
       <h2>Emitir Recibo</h2>
-      <p class="receipt-description">Registre exclusivamente valores que já foram recebidos. A emissão não altera o status da OS nem cria ou modifica lançamentos financeiros.</p>
+      <p class="receipt-description" id="receipt-form-description">Registre exclusivamente valores que já foram recebidos. A emissão não altera o status da OS nem cria ou modifica lançamentos financeiros.</p>
       <form id="receipt-form" autocomplete="off">
-        <div class="receipt-field">
+        <div class="receipt-field" id="receipt-payment-wrap">
           <label for="receipt-payment">Recebimento</label>
           <select id="receipt-payment" required><option value="">Selecione um recebimento</option></select>
           <small id="receipt-payment-help">Escolha um pagamento existente ou informe um recebimento manual confirmado.</small>
         </div>
-        <div class="receipt-field">
+        <div class="receipt-field" id="receipt-payer-wrap">
           <label for="receipt-payer">Recebemos de</label>
           <select id="receipt-payer" required>
             <option value="cliente">Cliente</option><option value="condominio">Condomínio / empresa</option><option value="outro">Outro pagador</option>
@@ -87,15 +93,33 @@
           <input id="receipt-other" maxlength="50" />
         </div>
         <label class="receipt-check"><input type="checkbox" id="receipt-confirmed" required /> Confirmo que este valor foi efetivamente recebido pela Salvateck.</label>
-        <p class="receipt-note">O número será atribuído automaticamente ao confirmar a emissão. O PDF incluirá a assinatura do responsável da Salvateck.</p>
-        <button class="receipt-btn receipt-btn-primary" type="submit" id="receipt-review">Revisar recibo</button>
+        <p class="receipt-note">O número será atribuído automaticamente ao confirmar a emissão. O documento será armazenado no histórico após a emissão.</p>
+        <div class="receipt-actions">
+          <button class="receipt-btn receipt-btn-primary" type="submit" id="receipt-review" disabled>Revisar recibo</button>
+          <button class="receipt-btn receipt-btn-secondary" type="button" id="receipt-form-close" hidden>Voltar aos recibos</button>
+        </div>
       </form>
     </section>
     <section class="details-card receipt-card" id="historico">
       <p class="receipt-eyebrow">Histórico financeiro</p><h2>Recibos emitidos</h2>
-      <p class="receipt-description">Consulte os documentos registrados nesta OS. Recibos cancelados permanecem no histórico.</p>
+      <p class="receipt-description" id="receipt-history-description">Consulte os documentos registrados nesta OS. Recibos cancelados permanecem no histórico.</p>
+      <div id="receipt-filters" hidden>
+        <div class="receipt-field">
+          <label for="receipt-search">Buscar recibos</label>
+          <input type="search" id="receipt-search" placeholder="Número, nome, CPF/CNPJ ou OS" autocomplete="off" />
+        </div>
+        <div class="receipt-fields-grid">
+          <div class="receipt-field"><label for="receipt-origin">Origem</label>
+            <select id="receipt-origin"><option value="">Todos</option><option value="os">Vinculados à OS</option><option value="avulso">Avulsos</option></select>
+          </div>
+          <div class="receipt-field"><label for="receipt-status-filter">Situação</label>
+            <select id="receipt-status-filter"><option value="">Todas</option><option value="emitido">Emitidos</option><option value="processando">Em processamento</option><option value="cancelado">Cancelados</option></select>
+          </div>
+        </div>
+      </div>
       <div class="receipt-total"><span>Total em recibos válidos</span><strong id="receipt-total">—</strong><small id="receipt-count">Carregando...</small></div>
       <div id="receipt-list" class="receipt-list" aria-live="polite"></div>
+      <button type="button" class="receipt-btn receipt-btn-secondary" id="receipt-more" hidden>Mostrar mais recibos</button>
       <button type="button" class="receipt-btn receipt-btn-secondary" id="receipt-refresh">Atualizar histórico</button>
     </section>
   </main>
@@ -129,6 +153,6 @@
       </div>
     </form>
   </dialog>
-  <script type="module" src="js/emitir-recibo.js?v=1.0.2"></script>
+  <script type="module" src="js/emitir-recibo.js?v=1.0.3"></script>
 </body>
 </html>
