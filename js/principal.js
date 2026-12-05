@@ -1692,6 +1692,68 @@ function createCard(card) {
    EXIBIÇÃO DOS CARDS
 ================================ */
 
+// Agrupamento apenas do painel administrativo, sem alterar os destinos dos atalhos.
+const adminShortcutGroups = [
+  {
+    "title": "Operação",
+    "titles": [
+      "Nova Ordem de Serviço",
+      "OS Rápida",
+      "Nova Vistoria",
+      "Ordens de Serviço",
+      "Vistorias"
+    ]
+  },
+  {
+    "title": "Comercial e relacionamento",
+    "titles": [
+      "Orçamentos",
+      "Clientes",
+      "Condomínios"
+    ]
+  },
+  {
+    "title": "Estrutura",
+    "titles": [
+      "Ambientes e Equipamentos",
+      "Funcionários"
+    ]
+  },
+  {
+    "title": "Financeiro e gestão",
+    "titles": [
+      "Financeiro",
+      "Recibos",
+      "Dashboard"
+    ]
+  }
+];
+
+function renderAdminShortcutGroups(cards) {
+  const byTitle = new Map(cards.map(card => [card.title, card]));
+  const used = new Set();
+  function appendGroup(title, items) {
+    if (!items.length) return;
+    const section = document.createElement("section");
+    section.className = "quick-group";
+    const heading = document.createElement("h3");
+    heading.className = "quick-group__title";
+    heading.textContent = title;
+    const grid = document.createElement("div");
+    grid.className = "quick-group__grid";
+    items.forEach(card => grid.appendChild(createCard(card)));
+    section.append(heading, grid);
+    quickGrid.appendChild(section);
+  }
+  for (const group of adminShortcutGroups) {
+    const items = group.titles.map(title => byTitle.get(title)).filter(Boolean);
+    items.forEach(card => used.add(card.title));
+    appendGroup(group.title, items);
+  }
+  // Novos atalhos continuam acessíveis mesmo antes de receber uma categoria.
+  appendGroup("Outros", cards.filter(card => !used.has(card.title)));
+}
+
 function renderCards() {
   if (!currentProfile || !profileConfig[currentProfile]) {
     return;
@@ -1720,10 +1782,16 @@ function renderCards() {
   }
 
   quickGrid.innerHTML = "";
-
-  displayedItems.forEach((item) => {
-    quickGrid.appendChild(createCard(item));
-  });
+  const grouped = currentProfile === "admin" && !searchTerm;
+  quickGrid.classList.toggle("quick-grid--grouped", grouped);
+  if (grouped) {
+    renderAdminShortcutGroups(displayedItems);
+  } else {
+    // Busca de clientes/OS e demais perfis mantêm o layout original.
+    displayedItems.forEach((item) => {
+      quickGrid.appendChild(createCard(item));
+    });
+  }
 
   if (searchTerm) {
     const resultText = displayedItems.length === 1 ? "resultado" : "resultados";
