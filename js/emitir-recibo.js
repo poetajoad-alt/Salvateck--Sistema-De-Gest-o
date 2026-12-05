@@ -7,7 +7,8 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const osId = params.get("os") || "";
 const central = !params.has("os");
-let formOpen = false, visibleCount = 30;
+let formOpen = false, visibleCount = 30, activeFilter = "";
+const filterLabels = {"todos":"Todos","emitido":"Emitidos","processando":"Em processamento","cancelado":"Cancelados","avulso":"Avulsos","os":"Vinculados à OS"};
 const functions = getFunctions(app, "southamerica-east1");
 const call = (name, data) => httpsCallable(functions, name)(data).then((r) => r.data);
 const methods = { pix:"PIX", dinheiro:"Dinheiro", transferencia:"Transferência", cartao:"Cartão", boleto:"Boleto", outro:"Outro" };
@@ -79,6 +80,7 @@ function updateOrderState() {
     $("receipt-new").disabled=!historyReady||issuing||formOpen;
     $("receipt-review").disabled=!formOpen||!historyReady||issuing;
     $("receipt-form-close").disabled=issuing;
+    updateQuickFilters();
     return;
   }
   if(!order)return;
@@ -195,31 +197,68 @@ async function loadHistory() {
   historyReady=false;
   updateOrderState();
   $("receipt-more").hidden=true;
+  if(central)$("receipt-results").hidden=true;
   $("receipt-list").replaceChildren(element("p","Carregando recibos...","receipt-description"));
   try {
     const snap=await getDocsFromServer(central?collection(db,"recibos"):query(collection(db,"recibos"),where("ordemId","==",osId)));
     receipts=snap.docs.map(s=>({...s.data(),id:s.id})).sort((a,b)=>Number(b.numero)-Number(a.numero));
     historyReady=true; renderHistory(); paymentOptions();
   } catch(e) {
+    if(central){receipts=[];updateQuickFilters();}
     $("receipt-total").textContent="—";$("receipt-count").textContent="Histórico indisponível";
     $("receipt-list").replaceChildren(element("p",errorText(e,"Não foi possível consultar os recibos."),"receipt-description"));
     say("A emissão exige uma consulta válida ao histórico. Verifique a conexão e a publicação das regras.",true);
   }
   updateOrderState();
 }
+function matchesQuickFilter(r, filter){
+  if(filter==="todos")return true;
+  if(filter==="avulso")return !r.ordemId;
+  if(filter==="os")return !!r.ordemId;
+  return !!filter&&r.status===filter;
+}
+function updateQuickFilters(){
+  if(!central)return;
+  for(const id of Object.keys(filterLabels)){
+    const b=$("receipt-filter-"+id),selected=historyReady&&activeFilter===id;
+    b.disabled=!historyReady;
+    b.classList.toggle("is-active",selected);
+    b.setAttribute("aria-pressed",String(selected));
+    $("receipt-count-"+id).textContent=historyReady?String(receipts.filter(r=>matchesQuickFilter(r,id)).length):"—";
+  }
+  $("receipt-filter-hint").hidden=historyReady&&!!activeFilter;
+  $("receipt-filter-hint").textContent=historyReady?"Selecione um filtro para consultar os recibos.":"Consulte ou atualize o histórico para carregar os filtros.";
+}
+function selectQuickFilter(id){
+  activeFilter=activeFilter===id?"":id;
+  $("receipt-search").value="";
+  visibleCount=30;
+  renderHistory();
+}
 function filteredReceipts(){
   if(!central)return receipts;
-  const term=norm($("receipt-search").value),origin=$("receipt-origin").value,status=$("receipt-status-filter").value;
+  const term=norm($("receipt-search").value);
   const compact=term.replace(/[^a-z0-9]/g,"");
   return receipts.filter(r=>{
-    if(origin&&(r.ordemId?"os":"avulso")!==origin)return false;
-    if(status&&r.status!==status)return false;
+    if(!matchesQuickFilter(r,activeFilter))return false;
     const fields=[String(r.numero).padStart(3,"0"),r.codigo,r.pagador?.nome,r.pagador?.documento,r.codigoOS,r.referenteA];
     return !term||fields.some(v=>norm(v).includes(term))||
       (!!compact&&norm(r.pagador?.documento).replace(/[^a-z0-9]/g,"").includes(compact));
   });
 }
 function renderHistory() {
+  if(central){
+    updateQuickFilters();
+    const open=historyReady&&!!activeFilter;
+    $("receipt-results").hidden=!open;
+    $("receipt-search-wrap").hidden=!open;
+    if(!open){
+      $("receipt-list").replaceChildren();
+      $("receipt-more").hidden=true;
+      return;
+    }
+    $("receipt-results-title").textContent=filterLabels[activeFilter];
+  }
   const filtered=filteredReceipts();
   const valid=filtered.filter(r=>r.status==="emitido");
   $("receipt-total").textContent=money(valid.reduce((sum,r)=>sum+Number(r.valorCentavos||0),0));
@@ -288,14 +327,14 @@ $("receipt-issue").addEventListener("click",async()=>{
     if(central){
       resetCentralForm();
       formOpen=false;
-      $("receipt-search").value="";$("receipt-origin").value="";$("receipt-status-filter").value="";
+      $("receipt-search").value="";activeFilter="";
       visibleCount=30;
     }else{
       $("receipt-form").reset();
       $("receipt-payer").value=defaultPayer();
       applyPayer();applyPayment();
     }
-    say("Recibo nº "+String(result.numero).padStart(3,"0")+" emitido com sucesso.");
+    say("Recibo nº "+String(result.numero).padStart(3,"0")+" emitido com sucesso."+(central?" Selecione Emitidos para abrir o PDF.":""));
     await loadHistory(); $("historico").scrollIntoView({behavior:"smooth"});
   }catch(e){
     $("receipt-review-dialog").close();
@@ -392,12 +431,21 @@ $("receipt-form-close").addEventListener("click",()=>{
   if(!central||issuing)return;
   formOpen=false;updateOrderState();$("historico").scrollIntoView({behavior:"smooth"});
 });
-for(const name of ["receipt-search","receipt-origin","receipt-status-filter"]){
-  $(name).addEventListener(name==="receipt-search"?"input":"change",()=>{
+for(const id of Object.keys(filterLabels)){
+  $("receipt-filter-"+id).addEventListener("click",()=>{
     if(!central||!historyReady)return;
-    visibleCount=30;renderHistory();
+    selectQuickFilter(id);
   });
 }
+$("receipt-filter-close").addEventListener("click",()=>{
+  const previous=activeFilter;
+  selectQuickFilter(activeFilter);
+  if(previous)$("receipt-filter-"+previous).focus();
+});
+$("receipt-search").addEventListener("input",()=>{
+  if(!central||!historyReady||!activeFilter)return;
+  visibleCount=30;renderHistory();
+});
 $("receipt-more").addEventListener("click",()=>{visibleCount+=30;renderHistory();});
 function referenceText(p){
   const parts=["Ordem de serviço "+(order.codigo||osId)];
@@ -419,11 +467,12 @@ async function init(){
     $("receipt-os-title").textContent="Central de Recibos";
     $("receipt-os-status").textContent="Avulsos e vinculados às ordens de serviço";
     $("receipt-form-description").textContent="Emita um recibo sem cadastrar cliente, condomínio ou OS. Registre apenas valores já recebidos. Nenhum lançamento financeiro será criado.";
-    $("receipt-history-description").textContent="Consulte todos os recibos emitidos, incluindo os cancelados. O total acompanha os filtros aplicados.";
+    $("receipt-history-description").textContent="Selecione uma categoria para consultar os recibos. Os cancelados permanecem no histórico.";
     $("receipt-payment-wrap").hidden=true;
     $("receipt-payer-wrap").hidden=true;
     $("receipt-form-close").hidden=false;
     $("receipt-filters").hidden=false;
+    $("receipt-results").hidden=true;
     resetCentralForm();updateOrderState();
     await loadHistory();
     if(location.hash==="#emitir"&&historyReady){formOpen=true;updateOrderState();$("emitir").scrollIntoView();}

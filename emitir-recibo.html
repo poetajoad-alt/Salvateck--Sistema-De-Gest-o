@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/detalhes-solicitacao.css?v=1.0.5" />
-  <link rel="stylesheet" href="css/emitir-recibo.css?v=1.0.1" />
+  <link rel="stylesheet" href="css/emitir-recibo.css?v=1.0.2" />
 </head>
 <body data-page="emitir-recibo" data-allowed-roles="admin">
   <main class="details-shell receipt-shell" id="receipt-shell" hidden>
@@ -27,9 +27,6 @@
       <p id="receipt-os-status"></p>
     </section>
     <section class="details-card receipt-card" id="receipt-central-actions" hidden>
-      <p class="receipt-eyebrow">Gestão financeira</p>
-      <h2>Central de Recibos</h2>
-      <p class="receipt-description">Emita recibos avulsos e consulte todos os documentos da Salvateck.</p>
       <button type="button" class="receipt-btn receipt-btn-primary" id="receipt-new">+ Emitir novo recibo</button>
     </section>
     <p id="receipt-message" class="receipt-message" role="status" aria-live="polite" hidden></p>
@@ -104,22 +101,49 @@
       <p class="receipt-eyebrow">Histórico financeiro</p><h2>Recibos emitidos</h2>
       <p class="receipt-description" id="receipt-history-description">Consulte os documentos registrados nesta OS. Recibos cancelados permanecem no histórico.</p>
       <div id="receipt-filters" hidden>
-        <div class="receipt-field">
-          <label for="receipt-search">Buscar recibos</label>
-          <input type="search" id="receipt-search" placeholder="Número, nome, CPF/CNPJ ou OS" autocomplete="off" />
+        <div class="receipt-quick-filters" role="group" aria-label="Filtros rápidos dos recibos">
+          <button type="button" class="receipt-filter-card" id="receipt-filter-todos" aria-pressed="false" aria-controls="receipt-results" disabled>
+            <span class="receipt-filter-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg></span>
+            <span class="receipt-filter-copy"><span>Todos</span><strong id="receipt-count-todos">—</strong></span>
+          </button>
+          <button type="button" class="receipt-filter-card" id="receipt-filter-emitido" aria-pressed="false" aria-controls="receipt-results" disabled>
+            <span class="receipt-filter-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18Zm-4 9 3 3 5-6"/></svg></span>
+            <span class="receipt-filter-copy"><span>Emitidos</span><strong id="receipt-count-emitido">—</strong></span>
+          </button>
+          <button type="button" class="receipt-filter-card" id="receipt-filter-processando" aria-pressed="false" aria-controls="receipt-results" disabled>
+            <span class="receipt-filter-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18Zm0 4v5l3 2"/></svg></span>
+            <span class="receipt-filter-copy"><span>Em processamento</span><strong id="receipt-count-processando">—</strong></span>
+          </button>
+          <button type="button" class="receipt-filter-card" id="receipt-filter-cancelado" aria-pressed="false" aria-controls="receipt-results" disabled>
+            <span class="receipt-filter-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM9 9l6 6m0-6-6 6"/></svg></span>
+            <span class="receipt-filter-copy"><span>Cancelados</span><strong id="receipt-count-cancelado">—</strong></span>
+          </button>
+          <button type="button" class="receipt-filter-card" id="receipt-filter-avulso" aria-pressed="false" aria-controls="receipt-results" disabled>
+            <span class="receipt-filter-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg></span>
+            <span class="receipt-filter-copy"><span>Avulsos</span><strong id="receipt-count-avulso">—</strong></span>
+          </button>
+          <button type="button" class="receipt-filter-card" id="receipt-filter-os" aria-pressed="false" aria-controls="receipt-results" disabled>
+            <span class="receipt-filter-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-2M9 3h6v4H9zM8 11h8M8 15h6"/></svg></span>
+            <span class="receipt-filter-copy"><span>Vinculados à OS</span><strong id="receipt-count-os">—</strong></span>
+          </button>
         </div>
-        <div class="receipt-fields-grid">
-          <div class="receipt-field"><label for="receipt-origin">Origem</label>
-            <select id="receipt-origin"><option value="">Todos</option><option value="os">Vinculados à OS</option><option value="avulso">Avulsos</option></select>
-          </div>
-          <div class="receipt-field"><label for="receipt-status-filter">Situação</label>
-            <select id="receipt-status-filter"><option value="">Todas</option><option value="emitido">Emitidos</option><option value="processando">Em processamento</option><option value="cancelado">Cancelados</option></select>
-          </div>
-        </div>
+        <p class="receipt-description receipt-filter-hint" id="receipt-filter-hint" role="status">Selecione um filtro para consultar os recibos.</p>
       </div>
-      <div class="receipt-total"><span>Total em recibos válidos</span><strong id="receipt-total">—</strong><small id="receipt-count">Carregando...</small></div>
-      <div id="receipt-list" class="receipt-list" aria-live="polite"></div>
-      <button type="button" class="receipt-btn receipt-btn-secondary" id="receipt-more" hidden>Mostrar mais recibos</button>
+      <div id="receipt-results">
+        <div id="receipt-search-wrap" hidden>
+          <div class="receipt-results-heading">
+            <h3 id="receipt-results-title">Recibos</h3>
+            <button type="button" class="receipt-filter-close" id="receipt-filter-close">Recolher</button>
+          </div>
+          <div class="receipt-field">
+            <label for="receipt-search">Buscar neste filtro</label>
+            <input type="search" id="receipt-search" placeholder="Número, nome, CPF/CNPJ ou OS" autocomplete="off" />
+          </div>
+        </div>
+        <div class="receipt-total"><span>Total em recibos válidos</span><strong id="receipt-total">—</strong><small id="receipt-count">Carregando...</small></div>
+        <div id="receipt-list" class="receipt-list" aria-live="polite"></div>
+        <button type="button" class="receipt-btn receipt-btn-secondary" id="receipt-more" hidden>Mostrar mais recibos</button>
+      </div>
       <button type="button" class="receipt-btn receipt-btn-secondary" id="receipt-refresh">Atualizar histórico</button>
     </section>
   </main>
@@ -153,6 +177,6 @@
       </div>
     </form>
   </dialog>
-  <script type="module" src="js/emitir-recibo.js?v=1.0.3"></script>
+  <script type="module" src="js/emitir-recibo.js?v=1.0.4"></script>
 </body>
 </html>
