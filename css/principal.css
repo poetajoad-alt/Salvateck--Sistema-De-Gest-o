@@ -1819,15 +1819,15 @@ body.client-budgets-modal-open {
   }
 }
 
-/* Painel administrativo: grade de atalhos por categoria.
+/* Painel administrativo: atalhos compactos, sem altura fixa.
    Busca e demais perfis continuam com os estilos existentes. */
 .quick-grid.quick-grid--grouped {
   grid-template-columns: minmax(0, 1fr);
-  gap: 22px;
+  gap: 15px;
 }
 .quick-group { min-width: 0; }
 .quick-group__title {
-  margin: 0 0 11px;
+  margin: 0 0 8px;
   font-size: .85rem;
   font-weight: 800;
   line-height: 1.35;
@@ -1838,38 +1838,76 @@ body.client-budgets-modal-open {
 .quick-group__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 11px;
+  gap: 8px;
   align-items: stretch;
-  grid-auto-rows: 1fr;
+  grid-auto-rows: auto;
 }
 .quick-group__grid .quick-card {
   min-width: 0;
-  min-height: 170px;
-  height: 100%;
+  min-height: 0;
+  height: auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
-  justify-items: center;
+  grid-template-columns: 30px minmax(0, 1fr) 12px;
+  grid-template-rows: auto auto;
   align-items: start;
-  gap: 10px;
-  padding: 14px 10px 10px;
-  text-align: center;
+  align-content: start;
+  column-gap: 6px;
+  row-gap: 6px;
+  padding: 10px;
+  text-align: left;
 }
-.quick-group__grid .quick-card__icon { width: 44px; height: 44px; }
-.quick-group__grid .quick-card__copy { width: 100%; overflow-wrap: anywhere; }
-.quick-group__grid .quick-card__title { font-size: .95rem; line-height: 1.3; }
-.quick-group__grid .quick-card__description { font-size: .74rem; line-height: 1.45; }
-.quick-group__grid .quick-card__arrow { justify-self: end; align-self: end; }
+.quick-group__grid .quick-card__icon {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+}
+.quick-group__grid .quick-card__icon svg { width: 19px; }
+.quick-group__grid .quick-card__copy { display: contents; }
+.quick-group__grid .quick-card__title {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  min-width: 0;
+  font-size: .95rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.quick-group__grid .quick-card__description {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+  min-width: 0;
+  font-size: .74rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.quick-group__grid .quick-card__arrow {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: center;
+}
+.quick-group__grid .quick-card__arrow svg { width: 13px; }
 .quick-group__grid .quick-card:focus-visible { outline: 2px solid #dd9a17; outline-offset: 3px; }
 @media (max-width: 640px) {
-  body[data-profile="admin"] .quick-access { padding-inline: 14px; }
+  body[data-profile="admin"] .quick-access { padding: 16px 12px; }
+  body[data-profile="admin"] .quick-access__heading { margin-bottom: 14px; }
 }
 @media (max-width: 360px) {
-  .quick-group__grid { gap: 8px; }
-  .quick-group__grid .quick-card { padding-inline: 8px; }
+  .quick-group__grid { gap: 7px; }
+  .quick-group__grid .quick-card {
+    padding: 9px 7px;
+    grid-template-columns: 26px minmax(0, 1fr) 10px;
+    column-gap: 4px;
+  }
+  .quick-group__grid .quick-card__icon { width: 26px; height: 26px; }
+  .quick-group__grid .quick-card__icon svg { width: 17px; }
+  .quick-group__grid .quick-card__arrow svg { width: 11px; }
 }
 @media (min-width: 1024px) {
   body[data-profile="admin"] .app-shell { width: min(100%, 1000px); }
-  .quick-group__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-  .quick-group__grid .quick-card { padding: 18px 14px 12px; }
+  .quick-group__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .quick-group__grid .quick-card { padding: 13px; }
 }
