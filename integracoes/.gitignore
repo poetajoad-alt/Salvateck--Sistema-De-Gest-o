@@ -1,0 +1,13 @@
+# Nenhuma credencial ou documento real deve entrar no repositório.
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.pem
+*.key
+secrets/
+dados/
+backups/
+*.sql.gz
+*.dump
