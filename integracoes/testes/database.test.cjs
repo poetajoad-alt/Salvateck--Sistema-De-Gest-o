@@ -83,3 +83,56 @@ test("PostgreSQL: integridade fiscal e bancária", async () => {
     finally { if (client) client.release(); await pool.end(); }
   }
 });
+
+test("PostgreSQL: importação XML concorrente, repetição e conflito sem sobrescrever nota", async () => {
+  assert.equal(process.env.PGDATABASE, "salvateck_integracoes_test");
+  assert.equal(process.env.SALVATECK_TEST_DB, "1");
+  const { importarXml } = require("../src/fiscal/importar-xml.cjs");
+  const { randomInt } = require("node:crypto");
+  const chave = Array.from({length: 50}, () => String(randomInt(10))).join("");
+  const contexto = { ambiente: "sandbox", prestadorDocumento: "00000000000000" };
+  const xml = `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">
+    <infNFSe Id="NFS${chave}">
+      <nNFSe>125</nNFSe><dhProc>2026-12-17T18:30:00-03:00</dhProc>
+      <emit><CNPJ>00000000000000</CNPJ></emit>
+      <valores><vLiq>900.00</vLiq></valores>
+      <DPS><infDPS><tpAmb>2</tpAmb>
+        <toma><CNPJ>11111111111111</CNPJ><xNome>Teste fictício</xNome></toma>
+        <serv><cServ><xDescServ>Teste</xDescServ></cServ></serv>
+        <valores><vServPrest><vServ>1000.00</vServ></vServPrest></valores>
+      </infDPS></DPS>
+    </infNFSe></NFSe>`;
+  const pool = criarPool();
+  try {
+    await migrar(pool);
+    const resultados = await Promise.all([importarXml(pool, xml, contexto), importarXml(pool, xml, contexto)]);
+    assert.deepEqual(resultados.map(r => r.resultado).sort(), ["importada", "ja_importada"]);
+    const id = resultados[0].notaId;
+    assert.equal(resultados[1].notaId, id);
+    assert.equal(resultados[0].status, "pendente_validacao");
+    // Simula decisão fiscal posterior: reimportação nunca reativa nota cancelada.
+    await pool.query("UPDATE fiscal.notas_fiscais SET status='cancelada' WHERE id=$1", [id]);
+    const repetida = await importarXml(pool, xml, contexto);
+    assert.equal(repetida.status, "cancelada");
+    const alterado = xml.replace("900.00", "800.00");
+    for (let i = 0; i < 2; i++) {
+      const conflito = await importarXml(pool, alterado, contexto);
+      assert.equal(conflito.resultado, "conflito");
+      assert.equal(conflito.requerRevisao, true);
+      assert.equal(conflito.status, "cancelada");
+    }
+    const { rows } = await pool.query("SELECT valor_liquido_centavos, status FROM fiscal.notas_fiscais WHERE id=$1", [id]);
+    assert.equal(rows[0].valor_liquido_centavos, "90000");
+    assert.equal(rows[0].status, "cancelada");
+    const divergencias = await pool.query("SELECT count(*) AS total FROM fiscal.conflitos_importacao WHERE nota_fiscal_id=$1", [id]);
+    assert.equal(divergencias.rows[0].total, "1");
+    await assert.rejects(importarXml(pool, xml, {...contexto, ambiente:"producao"}));
+    await assert.rejects(importarXml(pool, xml, {...contexto, prestadorDocumento:"22222222222222"}));
+  } finally {
+    try {
+      await pool.query(`DELETE FROM fiscal.conflitos_importacao WHERE nota_fiscal_id IN
+        (SELECT id FROM fiscal.notas_fiscais WHERE ambiente='sandbox' AND chave_acesso=$1)`, [chave]);
+      await pool.query("DELETE FROM fiscal.notas_fiscais WHERE ambiente='sandbox' AND chave_acesso=$1", [chave]);
+    } finally { await pool.end(); }
+  }
+});
