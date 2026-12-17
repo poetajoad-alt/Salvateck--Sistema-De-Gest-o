@@ -136,3 +136,76 @@ test("PostgreSQL: importação XML concorrente, repetição e conflito sem sobre
     } finally { await pool.end(); }
   }
 });
+
+test("PostgreSQL: arquivamento privado e retomada sem duplicar nem substituir", async () => {
+  assert.equal(process.env.PGDATABASE, "salvateck_integracoes_test");
+  assert.equal(process.env.SALVATECK_TEST_DB, "1");
+  const { importarXml } = require("../src/fiscal/importar-xml.cjs");
+  const { arquivarDocumentos } = require("../src/fiscal/arquivar-documentos.cjs");
+  const { randomInt } = require("node:crypto");
+  const chave = Array.from({length: 50}, () => String(randomInt(10))).join("");
+  const contexto = { ambiente: "sandbox", prestadorDocumento: "00000000000000" };
+  const xml = Buffer.from(`<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">
+    <infNFSe Id="NFS${chave}">
+      <nNFSe>125</nNFSe><dhProc>2026-12-17T18:30:00-03:00</dhProc>
+      <emit><CNPJ>00000000000000</CNPJ></emit>
+      <valores><vLiq>100.00</vLiq></valores>
+      <DPS><infDPS><tpAmb>2</tpAmb>
+        <toma><CNPJ>11111111111111</CNPJ><xNome>Teste fictício</xNome></toma>
+        <serv><cServ><xDescServ>Teste</xDescServ></cServ></serv>
+        <valores><vServPrest><vServ>100.00</vServ></vServPrest></valores>
+      </infDPS></DPS>
+    </infNFSe></NFSe>`);
+  const pdf = Buffer.from("%PDF-1.4\nFICTICIO\n%%EOF");
+  const objetos = new Map();
+  let falharPdf = true, chamadas = 0;
+  const storage = {
+    bucket: "salvateck-fiscal-teste",
+    async guardar(d, geracaoEsperada) {
+      chamadas++;
+      if (d.formato === "pdf" && falharPdf) throw new Error("falha de upload simulada");
+      if (geracaoEsperada) assert.equal(objetos.get(d.objeto), geracaoEsperada);
+      objetos.set(d.objeto, "12345678901234567");
+      return objetos.get(d.objeto);
+    },
+  };
+  const pool = criarPool();
+  let id;
+  try {
+    await migrar(pool);
+    id = (await importarXml(pool, xml, contexto)).notaId;
+    const dados = { notaId: id, xml, pdf, pdfConferido: true };
+    await assert.rejects(arquivarDocumentos(pool, storage, {...dados, pdfConferido: false}, contexto));
+    await assert.rejects(arquivarDocumentos(pool, storage, {...dados, xml: Buffer.from(xml.toString().replace("100.00", "80.00"))}, contexto));
+    assert.equal(chamadas, 0);
+    await assert.rejects(arquivarDocumentos(pool, storage, dados, contexto), /falha de upload/);
+    const total = async () => (await pool.query(
+      "SELECT count(*) AS n FROM fiscal.documentos_fiscais WHERE nota_fiscal_id=$1", [id])).rows[0].n;
+    assert.equal(await total(), "0");
+    assert.equal(objetos.size, 1);
+    falharPdf = false;
+    const [a, b] = await Promise.all([
+      arquivarDocumentos(pool, storage, dados, contexto),
+      arquivarDocumentos(pool, storage, dados, contexto),
+    ]);
+    assert.equal(a.status, "pendente_validacao");
+    assert.equal(b.status, "pendente_validacao");
+    assert.deepEqual([a.documentos[0].resultado, b.documentos[0].resultado].sort(), ["arquivado", "ja_arquivado"]);
+    assert.equal(objetos.size, 2);
+    assert.equal(await total(), "2");
+    const antes = chamadas;
+    await assert.rejects(arquivarDocumentos(pool, storage, {...dados, pdf: Buffer.from("%PDF-1.4\nOUTRO")}, contexto), /diferente/);
+    assert.equal(chamadas, antes);
+    const docs = (await pool.query(
+      "SELECT formato, tamanho_bytes, geracao FROM fiscal.documentos_fiscais WHERE nota_fiscal_id=$1 ORDER BY formato", [id])).rows;
+    assert.deepEqual(docs.map(d => d.tamanho_bytes), [String(pdf.length), String(xml.length)]);
+    assert.ok(docs.every(d => d.geracao === "12345678901234567"));
+  } finally {
+    try {
+      if (id) {
+        await pool.query("DELETE FROM fiscal.documentos_fiscais WHERE nota_fiscal_id=$1", [id]);
+        await pool.query("DELETE FROM fiscal.notas_fiscais WHERE id=$1", [id]);
+      }
+    } finally { await pool.end(); }
+  }
+});
