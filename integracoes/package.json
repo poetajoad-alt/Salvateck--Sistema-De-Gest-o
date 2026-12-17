@@ -1,0 +1,20 @@
+{
+  "name": "salvateck-integracoes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node src/server.cjs",
+    "migrate": "node src/migrate.cjs",
+    "test": "node --test testes/cobrancas.test.cjs testes/laudos.test.cjs testes/api.test.cjs testes/nfse-xml.test.cjs testes/auth.test.cjs testes/storage-privado.test.cjs",
+    "test:db": "node --test testes/database.test.cjs"
+  },
+  "dependencies": {
+    "pg": "8.16.3",
+    "saxes": "6.0.0",
+    "firebase-admin": "13.10.0"
+  }
+}
