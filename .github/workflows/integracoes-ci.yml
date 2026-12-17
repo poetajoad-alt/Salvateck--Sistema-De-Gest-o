@@ -53,4 +53,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - run: node --test testes/nfse-xml.test.cjs
       - run: npm run test:db
