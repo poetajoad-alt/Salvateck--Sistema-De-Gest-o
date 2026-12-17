@@ -1,0 +1,48 @@
+# Ambiente local somente; não publicar diretamente na VPS.
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-salvateck_integracoes}
+      POSTGRES_USER: ${POSTGRES_USER:-salvateck_local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+    ports:
+      - "127.0.0.1:${PG_LOCAL_PORT:-5545}:5432"
+    volumes:
+      - salvateck_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  migrate:
+    build: .
+    command: ["node", "src/migrate.cjs"]
+    environment: &database
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-salvateck_integracoes}
+      PGUSER: ${POSTGRES_USER:-salvateck_local}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build: .
+    environment:
+      <<: *database
+      HOST: 0.0.0.0
+      PORT: 3015
+    ports:
+      - "127.0.0.1:${API_PORT:-3015}:3015"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    init: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3015/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  salvateck_db:
