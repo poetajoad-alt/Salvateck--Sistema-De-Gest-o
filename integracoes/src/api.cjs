@@ -1,5 +1,12 @@
 "use strict";
 const http = require("node:http");
+const { ErroCobranca } = require("./cobrancas/rascunhos.cjs");
+async function lerJson(req) {
+  if (!/^application\/json(?:\s*;.*)?$/i.test(req.headers["content-type"] || "")) throw new ErroCobranca(415,"invalid_content_type");
+  const chunks=[]; let size=0;
+  for await (const chunk of req) { size+=chunk.length; if(size>16384) throw new ErroCobranca(413,"payload_too_large"); chunks.push(chunk); }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new ErroCobranca(400,"invalid_request"); }
+}
 const { ErroConsulta } = require("./fiscal/consultas.cjs");
 const { MAX } = require("./fiscal/storage-privado.cjs");
 
@@ -13,7 +20,7 @@ function responder(res, status, corpo) {
   res.end(JSON.stringify(corpo));
 }
 
-function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFiscais = null, origensPermitidas = [] }) {
+function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFiscais = null, rascunhos = null, origensPermitidas = [] }) {
   if (typeof verificarBanco !== "function") throw new TypeError("verificarBanco obrigatório");
   if (!Array.isArray(origensPermitidas) || origensPermitidas.some(origin => {
     try {
@@ -35,7 +42,7 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
       if (!origens.has(origin)) return responder(res, 403, { status: "forbidden" });
       res.writeHead(204, {
         ...corsHeaders,
-        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers": "Authorization, Content-Type",
         "Access-Control-Max-Age": "600",
         "Cache-Control": "no-store",
@@ -52,10 +59,11 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
     const fiscalItem = /^\/fiscal\/notas\/([^/]+)(?:\/documentos\/([^/]+))?$/.exec(caminho);
     const rotaFiscal = fiscalLista || fiscalItem;
     const authMe = req.url === "/auth/me";
-    if (req.method !== "GET" || (!rotaFiscal && !["/health", "/ready", "/auth/me"].includes(req.url)))
+    const rotaRascunho = req.method === "POST" && req.url === "/cobrancas/rascunhos";
+    if (!rotaRascunho && (req.method !== "GET" || (!rotaFiscal && !["/health", "/ready", "/auth/me"].includes(req.url))))
       return responder(res, 404, { status: "not_found" });
     if (req.url === "/health") return responder(res, 200, { status: "ok" });
-    if (authMe || rotaFiscal) {
+    if (authMe || rotaFiscal || rotaRascunho) {
       if (typeof autorizarAdministrador !== "function") return responder(res, 503, { status: "auth_unavailable" });
       let sessao;
       try {
@@ -68,6 +76,11 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
         return responder(res, 503, { status: "auth_unavailable" });
       }
       if (authMe) return responder(res, 200, { status: "ok", uid: sessao.uid, role: "admin" });
+      if (rotaRascunho) {
+        if (!rascunhos) return responder(res,503,{status:"billing_unavailable"});
+        try { return responder(res,201,await rascunhos.criar(await lerJson(req),sessao.uid)); }
+        catch(e) { return e instanceof ErroCobranca ? responder(res,e.statusCode,{status:e.message}) : responder(res,503,{status:"billing_unavailable"}); }
+      }
       if (!consultasFiscais) return responder(res, 503, { status: "fiscal_unavailable" });
       try {
         if (req.url.length > 2300 || (fiscalItem && query !== ""))
