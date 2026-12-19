@@ -395,6 +395,16 @@ test("PostgreSQL: rascunho transacional, escopo, valor e concorrência", async (
     assert.equal(auditoria[1].motivo,"Teste");
     const novo=await svc.criar(d,"teste");
     const historico=await svc.consultar(id);
+    const list=await svc.listar("busca=123&status=cancelada&metodo=boleto_parcelado&de=2027-02-10&ate=2027-02-10");
+    assert.ok(list.itens.some(x=>x.id===r.id&&x.parcelas.length===2&&x.totalCentavos==="10000"));
+    assert.ok(!list.itens.some(x=>x.id===novo.id));
+    for(const ctx of [{...contexto,ambiente:"producao"},{...contexto,prestadorDocumento:"77777777777777"}]) {
+      assert.ok(!(await criarRascunhos(pool,ctx).listar("busca=123")).itens.some(x=>x.id===r.id||x.id===novo.id));
+    }
+    assert.ok(!(await svc.listar("de=2027-02-11&ate=2027-02-12")).itens.some(x=>x.id===r.id));
+    await pool.query("UPDATE fiscal.notas_fiscais SET status='cancelada' WHERE id=$1",[id]);
+    await assert.rejects(svc.editar(novo.id,ed,"teste"),{statusCode:409,message:"nota_inelegivel"});
+    assert.equal((await svc.cancelar(novo.id,{versao:1,motivo:"Nota cancelada"},"teste")).status,"cancelada");
     assert.deepEqual(historico.itens.map(x=>[x.id,x.status]),[[novo.id,"rascunho"],[r.id,"cancelada"]]);
   } finally {
     try { if(id) {
