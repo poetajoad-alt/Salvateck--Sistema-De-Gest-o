@@ -336,12 +336,36 @@ test("PostgreSQL: rascunho transacional, escopo, valor e concorrência", async (
     assert.deepEqual(await criarRascunhos(pool,{...contexto,ambiente:"producao"}).consultar(id),{itens:[]});
     assert.deepEqual(await criarRascunhos(pool,{...contexto,prestadorDocumento:"77777777777777"}).consultar(id),{itens:[]});
     await assert.rejects(svc.consultar("abc"),{statusCode:400});
-    await pool.query("UPDATE cobrancas.cobrancas SET status='cancelada' WHERE id=$1",[r.id]);
+    assert.equal(r.versao,1);
+    const ed={versao:1,metodo:"boleto_parcelado",totalCentavos:10000,parcelas:[
+      {valorCentavos:4000,vencimento:"2027-01-10"},{valorCentavos:6000,vencimento:"2027-02-10"}]};
+    await assert.rejects(criarRascunhos(pool,{...contexto,ambiente:"producao"}).editar(r.id,ed,"teste"),{statusCode:404});
+    await assert.rejects(svc.editar(r.id,{...ed,totalCentavos:9000},"teste"),{statusCode:400});
+    await assert.rejects(svc.cancelar(r.id,{versao:1,motivo:" "},"teste"),{statusCode:400});
+    const concorrentes=await Promise.allSettled([svc.editar(r.id,ed,"editor"),svc.editar(r.id,ed,"editor")]);
+    assert.equal(concorrentes.filter(x=>x.status==="fulfilled").length,1);
+    assert.equal(concorrentes.find(x=>x.status==="rejected").reason.message,"versao_divergente");
+    const editada=(await svc.consultar(id)).itens[0];
+    assert.equal(editada.versao,2);
+    assert.deepEqual(editada.parcelas.map(x=>x.valorCentavos),["4000","6000"]);
+    await assert.rejects(svc.cancelar(r.id,{versao:1,motivo:"Teste"},"teste"),{statusCode:409,message:"versao_divergente"});
+    const cancelada=await svc.cancelar(r.id,{versao:2,motivo:"Teste"},"cancelador");
+    assert.equal(cancelada.versao,3);
+    assert.equal(cancelada.status,"cancelada");
+    assert.ok(cancelada.parcelas.every(x=>x.status==="cancelada"));
+    await assert.rejects(svc.editar(r.id,{...ed,versao:3},"teste"),{statusCode:409});
+    const auditoria=(await pool.query("SELECT * FROM cobrancas.historico WHERE cobranca_id=$1 ORDER BY versao_nova",[r.id])).rows;
+    assert.equal(auditoria.length,2);
+    assert.deepEqual(auditoria.map(x=>[x.acao,x.versao_anterior,x.versao_nova,x.responsavel_uid]),[
+      ["edicao",1,2,"editor"],["cancelamento",2,3,"cancelador"]]);
+    assert.deepEqual(auditoria[0].posterior,auditoria[1].anterior);
+    assert.equal(auditoria[1].motivo,"Teste");
     const novo=await svc.criar(d,"teste");
     const historico=await svc.consultar(id);
     assert.deepEqual(historico.itens.map(x=>[x.id,x.status]),[[novo.id,"rascunho"],[r.id,"cancelada"]]);
   } finally {
     try { if(id) {
+      await pool.query("DELETE FROM cobrancas.historico WHERE cobranca_id IN (SELECT id FROM cobrancas.cobrancas WHERE nota_fiscal_id=$1)",[id]);
       await pool.query("DELETE FROM cobrancas.parcelas WHERE cobranca_id IN (SELECT id FROM cobrancas.cobrancas WHERE nota_fiscal_id=$1)",[id]);
       await pool.query("DELETE FROM cobrancas.cobrancas WHERE nota_fiscal_id=$1",[id]);
       await pool.query("DELETE FROM fiscal.notas_fiscais WHERE id=$1",[id]);

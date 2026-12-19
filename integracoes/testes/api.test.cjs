@@ -83,3 +83,25 @@ test("consulta de cobranças por nota exige administrador",async()=>{
     assert.equal(r.status,200);assert.deepEqual(await r.json(),{itens:[]});
   } finally {await new Promise(resolve=>server.close(resolve));}
 });
+
+test("edição e cancelamento exigem admin e encaminham versão e responsável",async()=>{
+  const server=criarApi({verificarBanco:async()=>true,
+    autorizarAdministrador:async token=>{
+      if(!token) throw Object.assign(new Error(),{statusCode:401});
+      return {uid:"editor",role:token==="Bearer admin"?"admin":"cliente"};
+    },
+    rascunhos:{
+      editar:async(id,d,uid)=>{assert.equal(id,"1");assert.equal(d.versao,1);assert.equal(uid,"editor");return {versao:2};},
+      cancelar:async(id,d,uid)=>{assert.equal(id,"1");assert.equal(d.versao,2);assert.equal(uid,"editor");return {versao:3};}
+    }});
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  try {
+    const url="http://127.0.0.1:"+server.address().port+"/cobrancas/rascunhos/1";
+    for(const [path,method,versao] of [[url,"PATCH",1],[url+"/cancelar","POST",2]]){
+      const req=token=>fetch(path,{method,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({versao})});
+      assert.equal((await req()).status,401);
+      assert.equal((await req("cliente")).status,403);
+      const r=await req("admin");assert.equal(r.status,200);assert.deepEqual(await r.json(),{versao:versao+1});
+    }
+  } finally {await new Promise(resolve=>server.close(resolve));}
+});
