@@ -10,28 +10,29 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/base.css" />
-  <link rel="stylesheet" href="css/notas-fiscais.css" />
+  <link rel="stylesheet" href="css/notas-fiscais.css?v=1.0.1" />
 </head>
 <body data-page="notas-fiscais" data-profile="admin" data-allowed-roles="admin">
   <main class="fiscal-shell">
     <header class="fiscal-header">
-      <a href="principal.html?perfil=admin" class="fiscal-header__back" aria-label="Voltar ao painel administrativo">
+      <a href="principal.html?perfil=admin" class="fiscal-header__back header-button" aria-label="Voltar ao painel administrativo">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
       </a>
-      <div class="fiscal-header__copy"><p>Sistema de Gestão</p><h1>Notas Fiscais</h1></div>
-      <a class="fiscal-header__logo" href="principal.html?perfil=admin" aria-label="Voltar para o painel Salvateck"><img src="assets/logo.salvateck.png" alt="Salvateck" /></a>
+      <div class="fiscal-header__copy"><p class="fiscal-header__eyebrow">Sistema de Gestão</p><h1>Notas Fiscais</h1></div>
+      <a class="fiscal-header__logo order-header__logo" href="principal.html?perfil=admin" aria-label="Voltar para o painel Salvateck"><img src="assets/logo.salvateck.png" alt="Salvateck" /></a>
     </header>
 
-    <section class="fiscal-intro" aria-labelledby="fiscal-intro-title">
-      <div><span class="fiscal-eyebrow">Documentos fiscais</span><h2 id="fiscal-intro-title">Consulta de notas</h2>
-        <p>Localize uma nota, confira seus dados fiscais e baixe o XML ou PDF original.</p></div>
+    <section class="fiscal-intro order-intro" aria-labelledby="fiscal-intro-title">
+      <div><span class="fiscal-intro__badge">Documentos fiscais</span><h2 id="fiscal-intro-title">Consulta de notas</h2>
+        <p>Localize uma nota, confira os dados fiscais e baixe o XML ou PDF original.</p></div>
       <button type="button" class="fiscal-refresh" id="fiscal-refresh" aria-label="Atualizar lista">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"></path><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"></path></svg>
         Atualizar
       </button>
     </section>
 
-    <section class="fiscal-filters" aria-label="Filtros de notas fiscais">
+    <section class="fiscal-filters form-card" aria-label="Filtros de notas fiscais">
+      <div class="fiscal-section-heading"><span class="fiscal-section-number">1</span><div><p>Localize um documento</p><h2>Filtros da consulta</h2></div></div>
       <label class="fiscal-search"><span class="sr-only">Buscar nota</span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
         <input id="fiscal-search" type="search" placeholder="Número, tomador ou documento" autocomplete="off" />
@@ -39,11 +40,11 @@
       <label class="fiscal-filter"><span>Status</span><select id="fiscal-status"><option value="">Todos</option><option value="pendente_validacao">Pendente de validação</option><option value="valida">Válida</option><option value="cancelada">Cancelada</option><option value="substituida">Substituída</option></select></label>
       <label class="fiscal-filter"><span>Emitida a partir de</span><input id="fiscal-from" type="date" /></label>
       <label class="fiscal-filter"><span>Emitida até</span><input id="fiscal-to" type="date" /></label>
-      <button type="button" class="fiscal-clear" id="fiscal-clear">Limpar</button>
+      <button type="button" class="fiscal-clear" id="fiscal-clear">Limpar filtros</button>
     </section>
 
     <div class="fiscal-message" id="fiscal-message" role="status" aria-live="polite" hidden></div>
-    <section class="fiscal-list" aria-labelledby="fiscal-list-title">
+    <section class="fiscal-list form-card" aria-labelledby="fiscal-list-title">
       <div class="fiscal-list__heading"><div><h2 id="fiscal-list-title">Notas encontradas</h2><p id="fiscal-result-count">Carregando notas…</p></div></div>
       <div class="fiscal-table-wrap">
         <table class="fiscal-table">
@@ -66,6 +67,6 @@
     </section>
   </div>
   <script type="module" src="js/auth-guard.js"></script>
-  <script type="module" src="js/notas-fiscais.js"></script>
+  <script type="module" src="js/notas-fiscais.js?v=1.0.1"></script>
 </body>
 </html>

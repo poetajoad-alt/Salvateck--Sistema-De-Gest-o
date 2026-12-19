@@ -68,11 +68,11 @@ function renderRows() {
       const docs = Array.isArray(item.documentos) ? item.documentos : [];
       const formatos = docs.map(doc => String(doc.formato).toUpperCase()).join(" · ") || "Sem arquivo";
       return `<tr>
-        <td><span class="fiscal-note-id">ID ${escapeHtml(item.id)}</span><span class="fiscal-note-num">Nº ${escapeHtml(item.numero || "—")}</span></td>
-        <td><span class="fiscal-tomador">${escapeHtml(item.tomadorNome || "Tomador não informado")}</span><span class="fiscal-subline">${escapeHtml(item.tomadorDocumento || "Documento não informado")}</span></td>
-        <td>${escapeHtml(date(item.emitidaEm))}</td><td>${escapeHtml(cents(item.valorBrutoCentavos))}</td>
-        <td><span class="fiscal-status" data-status="${escapeHtml(item.status)}">${escapeHtml(statusLabel(item.status))}</span>${item.possuiConflito ? '<span class="fiscal-conflict">Conflito de importação</span>' : ""}</td>
-        <td><button type="button" class="fiscal-open" data-note-id="${escapeHtml(item.id)}" aria-label="Abrir detalhes da nota ${escapeHtml(item.numero || item.id)}">Ver nota <span class="fiscal-subline">${escapeHtml(formatos)}</span></button></td>
+        <td data-label="Nota"><span class="fiscal-note-id">ID ${escapeHtml(item.id)}</span><span class="fiscal-note-num">Nº ${escapeHtml(item.numero || "—")}</span></td>
+        <td data-label="Tomador"><span class="fiscal-tomador">${escapeHtml(item.tomadorNome || "Tomador não informado")}</span><span class="fiscal-subline">${escapeHtml(item.tomadorDocumento || "Documento não informado")}</span></td>
+        <td data-label="Emissão">${escapeHtml(date(item.emitidaEm))}</td><td data-label="Valor da nota">${escapeHtml(cents(item.valorBrutoCentavos))}</td>
+        <td data-label="Status"><span class="fiscal-status" data-status="${escapeHtml(item.status)}">${escapeHtml(statusLabel(item.status))}</span>${item.possuiConflito ? '<span class="fiscal-conflict">Conflito de importação</span>' : ""}</td>
+        <td data-label="Documentos"><button type="button" class="fiscal-open" data-note-id="${escapeHtml(item.id)}" aria-label="Abrir detalhes da nota ${escapeHtml(item.numero || item.id)}">Ver nota <span class="fiscal-subline">${escapeHtml(formatos)}</span></button></td>
       </tr>`;
     }).join("");
   }
@@ -104,7 +104,10 @@ async function loadNotes({ reset = false } = {}) {
     state.items = []; state.hasMore = false;
     els.rows.innerHTML = '<tr><td colspan="6" class="fiscal-loading">Não foi possível carregar as notas.</td></tr>';
     els.count.textContent = "Consulta indisponível";
-    feedback(error.message || "Não foi possível consultar as notas fiscais.", true);
+    const message = error instanceof TypeError
+      ? "Falha ao conectar à API. Confira se o Docker da API está ativo e se a origem do Live Server está autorizada em FISCAL_WEB_ORIGINS."
+      : error.message || "Não foi possível consultar as notas fiscais.";
+    feedback(message, true);
   } finally {
     if (requestId === state.request) els.refresh.disabled = false;
   }
