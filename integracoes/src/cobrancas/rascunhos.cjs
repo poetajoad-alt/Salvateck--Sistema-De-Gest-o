@@ -40,7 +40,7 @@ function criarRascunhos(pool, contexto) {
       const {rows:[r]}=await c.query(`INSERT INTO cobrancas.cobrancas
         (ambiente,nota_fiscal_id,cliente_firebase_id,condominio_firebase_id,pagador_documento,pagador_nome,descricao,
         valor_total_centavos,quantidade_parcelas,metodo_pagamento,criado_por_uid)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id::text AS id,status`,
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id::text AS id,status,versao`,
         [contexto.ambiente,d.notaId,n.cliente_firebase_id,n.condominio_firebase_id,n.tomador_documento,n.tomador_nome,n.descricao_servico,d.totalCentavos,d.parcelas.length,d.metodo,uid]);
       for (const p of d.parcelas) await c.query(`INSERT INTO cobrancas.parcelas
         (cobranca_id,ambiente,numero,valor_centavos,vencimento) VALUES ($1,$2,$3,$4,$5)`,
@@ -56,7 +56,7 @@ function criarRascunhos(pool, contexto) {
   async function consultar(notaId) {
     if(typeof notaId!=="string" || !/^[1-9]\d{0,18}$/.test(notaId) || BigInt(notaId)>9223372036854775807n)
       throw new ErroCobranca(400,"invalid_request");
-    const {rows}=await pool.query(`SELECT c.id::text AS id,c.status,c.metodo_pagamento AS metodo,
+    const {rows}=await pool.query(`SELECT c.id::text AS id,c.status,c.versao,c.metodo_pagamento AS metodo,
       c.valor_total_centavos::text AS "totalCentavos",c.quantidade_parcelas AS "quantidadeParcelas",
       n.id::text AS "notaId",n.status AS "statusFiscal",c.atualizada_em AS "atualizadaEm",
       COALESCE((SELECT jsonb_agg(jsonb_build_object('numero',p.numero,'valorCentavos',p.valor_centavos::text,
