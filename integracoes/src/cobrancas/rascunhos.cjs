@@ -53,6 +53,20 @@ function criarRascunhos(pool, contexto) {
       throw e;
     } finally { c.release(); }
   }
-  return {criar};
+  async function consultar(notaId) {
+    if(typeof notaId!=="string" || !/^[1-9]\d{0,18}$/.test(notaId) || BigInt(notaId)>9223372036854775807n)
+      throw new ErroCobranca(400,"invalid_request");
+    const {rows}=await pool.query(`SELECT c.id::text AS id,c.status,c.metodo_pagamento AS metodo,
+      c.valor_total_centavos::text AS "totalCentavos",c.quantidade_parcelas AS "quantidadeParcelas",
+      n.id::text AS "notaId",n.status AS "statusFiscal",c.atualizada_em AS "atualizadaEm",
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('numero',p.numero,'valorCentavos',p.valor_centavos::text,
+        'vencimento',to_char(p.vencimento,'YYYY-MM-DD'),'status',p.status) ORDER BY p.numero)
+        FROM cobrancas.parcelas p WHERE p.cobranca_id=c.id),'[]'::jsonb) AS parcelas
+      FROM cobrancas.cobrancas c JOIN fiscal.notas_fiscais n ON n.id=c.nota_fiscal_id AND n.ambiente=c.ambiente
+      WHERE n.id=$1 AND n.ambiente=$2 AND n.prestador_documento=$3
+      ORDER BY c.id DESC LIMIT 100`,[notaId,contexto.ambiente,contexto.prestadorDocumento]);
+    return {itens:rows.map(r=>({...r,aprovacaoDisponivel:false}))};
+  }
+  return {criar,consultar};
 }
 module.exports={criarRascunhos,validarRascunho,ErroCobranca};

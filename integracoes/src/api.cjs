@@ -59,7 +59,8 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
     const fiscalItem = /^\/fiscal\/notas\/([^/]+)(?:\/documentos\/([^/]+))?$/.exec(caminho);
     const rotaFiscal = fiscalLista || fiscalItem;
     const authMe = req.url === "/auth/me";
-    const rotaRascunho = req.method === "POST" && req.url === "/cobrancas/rascunhos";
+    const consultaRascunho = req.method === "GET" && /^\/cobrancas\/notas\/([^/]+)$/.exec(req.url);
+    const rotaRascunho = consultaRascunho || (req.method === "POST" && req.url === "/cobrancas/rascunhos");
     if (!rotaRascunho && (req.method !== "GET" || (!rotaFiscal && !["/health", "/ready", "/auth/me"].includes(req.url))))
       return responder(res, 404, { status: "not_found" });
     if (req.url === "/health") return responder(res, 200, { status: "ok" });
@@ -78,7 +79,10 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
       if (authMe) return responder(res, 200, { status: "ok", uid: sessao.uid, role: "admin" });
       if (rotaRascunho) {
         if (!rascunhos) return responder(res,503,{status:"billing_unavailable"});
-        try { return responder(res,201,await rascunhos.criar(await lerJson(req),sessao.uid)); }
+        try {
+          if (consultaRascunho) return responder(res,200,await rascunhos.consultar(consultaRascunho[1]));
+          return responder(res,201,await rascunhos.criar(await lerJson(req),sessao.uid));
+        }
         catch(e) { return e instanceof ErroCobranca ? responder(res,e.statusCode,{status:e.message}) : responder(res,503,{status:"billing_unavailable"}); }
       }
       if (!consultasFiscais) return responder(res, 503, { status: "fiscal_unavailable" });
