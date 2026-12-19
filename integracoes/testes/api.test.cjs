@@ -34,3 +34,34 @@ test("ready exige confirmação explícita e rotas de negócio não estão expos
     assert.equal((await fetch(base + "/ready")).status, 503);
   });
 });
+
+test("rascunhos: validação de método e soma",()=>{
+  const {validarRascunho}=require("../src/cobrancas/rascunhos.cjs");
+  const d={notaId:"1",metodo:"pix",totalCentavos:100,parcelas:[{valorCentavos:100,vencimento:"2027-01-10"}]};
+  assert.equal(validarRascunho(d).parcelas[0].numero,1);
+  assert.throws(()=>validarRascunho({...d,totalCentavos:99}),{statusCode:400});
+  assert.throws(()=>validarRascunho({...d,metodo:"boleto_parcelado"}),{statusCode:400});
+  assert.throws(()=>validarRascunho({...d,status:"aprovada"}),{statusCode:400});
+});
+test("rota de rascunhos exige admin e não permite aprovação",async()=>{
+  let chamadas=0;
+  const server=criarApi({verificarBanco:async()=>true,
+    autorizarAdministrador:async token=>{
+      if(!token) throw Object.assign(new Error(),{statusCode:401});
+      return {uid:"teste",role:token==="Bearer admin"?"admin":"cliente"};
+    },
+    rascunhos:{criar:async(d,uid)=>{chamadas++;assert.equal(uid,"teste");return {status:"rascunho"};}}
+  });
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  try {
+    const base="http://127.0.0.1:"+server.address().port;
+    const post=(token,body="{}",tipo="application/json")=>fetch(base+"/cobrancas/rascunhos",{method:"POST",headers:{"Content-Type":tipo,...(token?{Authorization:token}:{})},body});
+    assert.equal((await post(null)).status,401);
+    assert.equal((await post("Bearer cliente")).status,403);
+    assert.equal((await post("Bearer admin","{")).status,400);
+    assert.equal((await post("Bearer admin","{}","text/plain")).status,415);
+    assert.equal((await post("Bearer admin")).status,201);
+    assert.equal(chamadas,1);
+    assert.equal((await fetch(base+"/cobrancas/1/aprovar",{method:"POST"})).status,404);
+  } finally {await new Promise(resolve=>server.close(resolve));}
+});

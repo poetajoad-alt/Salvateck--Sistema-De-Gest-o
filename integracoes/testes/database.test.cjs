@@ -297,3 +297,40 @@ test("PostgreSQL: consultas fiscais isolam prestador/ambiente, filtram datas e l
     } finally { await pool.end(); }
   }
 });
+
+test("PostgreSQL: rascunho transacional, escopo, valor e concorrência", async () => {
+  assert.equal(process.env.PGDATABASE,"salvateck_integracoes_test");
+  assert.equal(process.env.SALVATECK_TEST_DB,"1");
+  const { criarRascunhos }=require("../src/cobrancas/rascunhos.cjs");
+  const pool=criarPool();
+  let id;
+  try {
+    await migrar(pool);
+    const {rows}=await pool.query(`INSERT INTO fiscal.notas_fiscais
+      (ambiente,chave_acesso,numero,prestador_documento,tomador_documento,tomador_nome,descricao_servico,emitida_em,valor_bruto_centavos,valor_liquido_centavos,origem)
+      VALUES ('sandbox',$1,'123','88888888888888','11111111111111','Ficticio','Teste',now(),10000,10000,'xml') RETURNING id`,[require("node:crypto").randomUUID()]);
+    id=rows[0].id;
+    const contexto={ambiente:"sandbox",prestadorDocumento:"88888888888888"};
+    const svc=criarRascunhos(pool,contexto);
+    const d={notaId:id,metodo:"pix",totalCentavos:10000,parcelas:[{valorCentavos:10000,vencimento:"2027-01-10"}]};
+    await assert.rejects(criarRascunhos(pool,{...contexto,ambiente:"producao"}).criar(d,"teste"),{statusCode:404});
+    await assert.rejects(criarRascunhos(pool,{...contexto,prestadorDocumento:"77777777777777"}).criar(d,"teste"),{statusCode:404});
+    await assert.rejects(svc.criar({...d,totalCentavos:9000,parcelas:[{valorCentavos:9000,vencimento:"2027-01-10"}]},"teste"),{statusCode:409,message:"valor_divergente"});
+    await pool.query("UPDATE fiscal.notas_fiscais SET status='cancelada' WHERE id=$1",[id]);
+    await assert.rejects(svc.criar(d,"teste"),{statusCode:409,message:"nota_inelegivel"});
+    await pool.query("UPDATE fiscal.notas_fiscais SET status='pendente_validacao' WHERE id=$1",[id]);
+    const resultados=await Promise.allSettled([svc.criar(d,"teste"),svc.criar(d,"teste")]);
+    assert.equal(resultados.filter(r=>r.status==="fulfilled").length,1);
+    assert.equal(resultados.find(r=>r.status==="rejected").reason.message,"cobranca_existente");
+    const r=resultados.find(r=>r.status==="fulfilled").value;
+    assert.equal(r.status,"rascunho"); assert.equal(r.aprovacaoDisponivel,false);
+    const p=await pool.query("SELECT valor_centavos,status FROM cobrancas.parcelas WHERE cobranca_id=$1",[r.id]);
+    assert.deepEqual(p.rows,[{valor_centavos:"10000",status:"planejada"}]);
+  } finally {
+    try { if(id) {
+      await pool.query("DELETE FROM cobrancas.parcelas WHERE cobranca_id IN (SELECT id FROM cobrancas.cobrancas WHERE nota_fiscal_id=$1)",[id]);
+      await pool.query("DELETE FROM cobrancas.cobrancas WHERE nota_fiscal_id=$1",[id]);
+      await pool.query("DELETE FROM fiscal.notas_fiscais WHERE id=$1",[id]);
+    }} finally {await pool.end();}
+  }
+});
