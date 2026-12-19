@@ -50,7 +50,7 @@ async function gerarDemonstrativoTeste(d, logo) {
   section("04 / Consulta da nota fiscal oficial",75);
   placeholder(x,y,"QR FISCAL\nTESTE");t("Portal Nacional da NFS-e",x+82,y+2,w-82,11,true);t("www.nfse.gov.br",x+82,y+19,w-82,10);t("Chave e QR fiscal disponíveis após validação da nota oficial. Não utilizar para pagamento.",x+82,y+36,w-82,9,false,gray);
   const range=doc.bufferedPageRange();
-  for(let i=range.start;i<range.start+range.count;i++){doc.switchToPage(i);rect(x,773,w,1,gold);t("Documento complementar. Não substitui a NFS-e oficial nem comprova pagamento.",x,782,w-35,8,false,gray);t(String(i+1)+"/"+range.count,x+w-35,782,35,8,true,gray,"right");t("Dados fictícios — exclusivamente para teste.",x,795,w,8,false,gray);}
+  for(let i=range.start;i<range.start+range.count;i++){doc.switchToPage(i);rect(x,763,w,1,gold);t("Documento complementar. Não substitui a NFS-e oficial nem comprova pagamento.",x,770,w-35,8,false,gray);t(String(i+1)+"/"+range.count,x+w-35,770,35,8,true,gray,"right");t("Dados fictícios — exclusivamente para teste.",x,783,w,8,false,gray);}
   doc.end();return resultado;
 }
 module.exports={gerarDemonstrativoTeste};
