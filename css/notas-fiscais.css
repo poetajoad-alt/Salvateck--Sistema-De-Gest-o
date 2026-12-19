@@ -79,5 +79,23 @@
   .fiscal-pagination{gap:10px}
   .fiscal-pagination button{padding:0 10px}
 }
-@media(max-width:900px){.fiscal-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.fiscal-search{grid-column:1/-1}.fiscal-clear{justify-self:start}.fiscal-table{min-width:760px}}
+@media(max-width:900px){.fiscal-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.fiscal-search{grid-column:1/-1}.fiscal-clear{justify-self:start}}
 @media(max-width:560px){.fiscal-shell{width:min(100% - 22px,1120px);padding-top:12px}.fiscal-header{gap:11px;padding-bottom:18px}.fiscal-header__logo{width:42px;height:42px}.fiscal-intro{align-items:flex-start;padding-top:22px}.fiscal-intro p{font-size:.88rem}.fiscal-refresh{width:44px;height:44px;overflow:hidden;padding:0;font-size:0;flex:0 0 44px}.fiscal-refresh svg{flex:0 0 21px}.fiscal-filters{grid-template-columns:1fr;padding:13px;border-radius:16px}.fiscal-search{grid-column:auto}.fiscal-list{padding:14px;border-radius:16px}.fiscal-dialog{padding:19px;border-radius:18px}.fiscal-detail-grid{grid-template-columns:1fr}.fiscal-detail-field--wide{grid-column:auto}.fiscal-document{align-items:flex-start;flex-direction:column}.fiscal-download{width:100%}.fiscal-pagination{justify-content:center}}
+
+/* Keep fiscal cards inside the available width. */
+.fiscal-refresh{display:grid;place-items:center;gap:0;box-sizing:border-box;height:46px;min-height:46px}
+.fiscal-refresh svg{display:block;width:22px;height:22px;flex:none}
+.fiscal-intro__badge{max-width:calc(100% - 54px);white-space:normal}
+.fiscal-table-wrap{min-width:0;max-width:100%}
+@media(min-width:601px){.fiscal-table{min-width:760px}}
+@media(max-width:600px){
+  .fiscal-list.form-card,.fiscal-table-wrap,.fiscal-table,.fiscal-table tbody,.fiscal-table tbody tr{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+  .fiscal-table tbody td:nth-child(5),.fiscal-table tbody td[colspan]{grid-column:1/-1}
+  .fiscal-table tbody td[colspan]{padding:20px 0!important}
+  .fiscal-status{max-width:100%;white-space:normal}
+  .fiscal-tomador{display:block;overflow-wrap:anywhere}
+  .fiscal-open{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;white-space:normal;padding:10px}
+  .fiscal-open .fiscal-subline{margin:0}
+  .fiscal-pagination{justify-content:center;flex-wrap:wrap}
+  .fiscal-refresh{width:44px;height:44px;min-height:44px}
+}
