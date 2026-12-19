@@ -62,7 +62,8 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
     const consultaRascunho = req.method === "GET" && /^\/cobrancas\/notas\/([^/]+)$/.exec(req.url);
     const editarRascunho = req.method === "PATCH" && /^\/cobrancas\/rascunhos\/([^/]+)$/.exec(req.url);
     const cancelarRascunho = req.method === "POST" && /^\/cobrancas\/rascunhos\/([^/]+)\/cancelar$/.exec(req.url);
-    const rotaRascunho = consultaRascunho || editarRascunho || cancelarRascunho || (req.method === "POST" && req.url === "/cobrancas/rascunhos");
+    const listaCobrancas = req.method === "GET" && caminho === "/cobrancas";
+    const rotaRascunho = listaCobrancas || consultaRascunho || editarRascunho || cancelarRascunho || (req.method === "POST" && req.url === "/cobrancas/rascunhos");
     if (!rotaRascunho && (req.method !== "GET" || (!rotaFiscal && !["/health", "/ready", "/auth/me"].includes(req.url))))
       return responder(res, 404, { status: "not_found" });
     if (req.url === "/health") return responder(res, 200, { status: "ok" });
@@ -82,6 +83,7 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
       if (rotaRascunho) {
         if (!rascunhos) return responder(res,503,{status:"billing_unavailable"});
         try {
+          if (listaCobrancas) return responder(res,200,await rascunhos.listar(query));
           if (consultaRascunho) return responder(res,200,await rascunhos.consultar(consultaRascunho[1]));
           if (editarRascunho) return responder(res,200,await rascunhos.editar(editarRascunho[1],await lerJson(req),sessao.uid));
           if (cancelarRascunho) return responder(res,200,await rascunhos.cancelar(cancelarRascunho[1],await lerJson(req),sessao.uid));

@@ -67,6 +67,26 @@ function criarRascunhos(pool, contexto) {
       ORDER BY c.id DESC LIMIT 100`,[notaId,contexto.ambiente,contexto.prestadorDocumento]);
     return {itens:rows.map(r=>({...r,aprovacaoDisponivel:false}))};
   }
+  async function listar(query="") {
+    if(typeof query!=="string" || query.length>2000) throw new ErroCobranca(400,"invalid_request");
+    const params=new URLSearchParams(query);
+    const allowed=["busca","status","metodo","de","ate","pagina"];
+    if([...params.keys()].some(k=>!allowed.includes(k)||params.getAll(k).length!==1)) throw new ErroCobranca(400,"invalid_request");
+    const busca=(params.get("busca")||"").trim(), status=params.get("status")||"", metodo=params.get("metodo")||"", de=params.get("de")||"", ate=params.get("ate")||"", pagina=params.get("pagina")||"1";
+    const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&s.slice(0,4)>="2000"&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+    if(busca.length>120 || (status&&!["rascunho","aprovada","cancelada"].includes(status)) || (metodo&&!["pix","boleto_avista","boleto_parcelado"].includes(metodo)) || (de&&!validDate(de)) || (ate&&!validDate(ate)) || (de&&ate&&de>ate) || !/^[1-9]\d{0,3}$/.test(pagina)) throw new ErroCobranca(400,"invalid_request");
+    const {rows}=await pool.query(`SELECT c.id::text AS id,n.id::text AS "notaId",n.numero AS "numeroNota",n.status AS "statusFiscal",
+      c.pagador_nome AS "pagadorNome",c.pagador_documento AS "pagadorDocumento",c.status,c.metodo_pagamento AS metodo,c.versao,
+      c.valor_total_centavos::text AS "totalCentavos",c.atualizada_em AS "atualizadaEm",
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('numero',p.numero,'valorCentavos',p.valor_centavos::text,'vencimento',to_char(p.vencimento,'YYYY-MM-DD'),'status',p.status) ORDER BY p.numero) FROM cobrancas.parcelas p WHERE p.cobranca_id=c.id AND p.ambiente=c.ambiente),'[]'::jsonb) AS parcelas
+      FROM cobrancas.cobrancas c JOIN fiscal.notas_fiscais n ON n.id=c.nota_fiscal_id AND n.ambiente=c.ambiente
+      WHERE c.ambiente=$1 AND n.prestador_documento=$2
+      AND ($3='' OR strpos(lower(c.pagador_nome),lower($3))>0 OR strpos(c.pagador_documento,$3)>0 OR strpos(n.numero::text,$3)>0)
+      AND ($4='' OR c.status=$4) AND ($5='' OR c.metodo_pagamento=$5)
+      AND (($6='' AND $7='') OR EXISTS(SELECT 1 FROM cobrancas.parcelas p WHERE p.cobranca_id=c.id AND p.ambiente=c.ambiente AND (NULLIF($6,'')::date IS NULL OR p.vencimento>=NULLIF($6,'')::date) AND (NULLIF($7,'')::date IS NULL OR p.vencimento<=NULLIF($7,'')::date)))
+      ORDER BY c.id DESC LIMIT 26 OFFSET $8`,[contexto.ambiente,contexto.prestadorDocumento,busca,status,metodo,de,ate,(Number(pagina)-1)*25]);
+    return {itens:rows.slice(0,25),pagina:Number(pagina),temMais:rows.length>25,indicadoresFinanceirosDisponiveis:false};
+  }
   async function alterar(id,dados,uid,acao) {
     if(typeof id!=="string" || !/^[1-9]\d{0,18}$/.test(id) || BigInt(id)>9223372036854775807n ||
        !dados || typeof dados!=="object" || Array.isArray(dados) ||
@@ -119,6 +139,6 @@ function criarRascunhos(pool, contexto) {
       return {id,versao:b.versao+1,...posterior,aprovacaoDisponivel:false};
     } catch(e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
   }
-  return {criar,consultar,editar:(id,d,uid)=>alterar(id,d,uid,"edicao"),cancelar:(id,d,uid)=>alterar(id,d,uid,"cancelamento")};
+  return {criar,consultar,listar,editar:(id,d,uid)=>alterar(id,d,uid,"edicao"),cancelar:(id,d,uid)=>alterar(id,d,uid,"cancelamento")};
 }
 module.exports={criarRascunhos,validarRascunho,ErroCobranca};
