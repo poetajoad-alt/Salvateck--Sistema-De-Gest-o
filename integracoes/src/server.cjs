@@ -11,7 +11,8 @@ const autorizarAdministrador = configurarFirebase(process.env);
 const pool = criarPool();
 pool.on("error", () => console.error("Conexão ociosa do banco interrompida"));
 const consultasFiscais = autorizarAdministrador ? configurarConsultasFiscais(pool) : null;
-const server = criarApi({ verificarBanco: () => verificarMigracoes(pool), autorizarAdministrador, consultasFiscais });
+const origensPermitidas = String(process.env.FISCAL_WEB_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean);
+const server = criarApi({ verificarBanco: () => verificarMigracoes(pool), autorizarAdministrador, consultasFiscais, origensPermitidas });
 server.listen(port, process.env.HOST || "127.0.0.1", () => console.log("API de integrações ativa"));
 server.on("error", () => {
   console.error("Falha ao iniciar API");

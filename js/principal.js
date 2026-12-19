@@ -153,6 +153,12 @@ const profileConfig = {
         icon: "receipt",
       },
       {
+        title: "Notas Fiscais",
+        description: "Consulte notas e baixe os arquivos XML e PDF.",
+        target: "notas-fiscais.html?perfil=admin",
+        icon: "fileText",
+      },
+      {
         title: "Dashboard",
         description: "Acompanhe indicadores operacionais e financeiros.",
         target: "dashboard.html?perfil=admin",
@@ -312,6 +318,13 @@ const icons = {
   chart: `
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
+    </svg>
+  `,
+
+  fileText: `
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 3h8l5 5v13H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"></path>
+      <path d="M14 3v5h5M8 13h8M8 17h6"></path>
     </svg>
   `,
 

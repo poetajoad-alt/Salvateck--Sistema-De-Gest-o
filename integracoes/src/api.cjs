@@ -8,13 +8,43 @@ function responder(res, status, corpo) {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
+    ...Object.fromEntries(["Access-Control-Allow-Origin", "Vary"].filter(name => res.getHeader(name)).map(name => [name, res.getHeader(name)])),
   });
   res.end(JSON.stringify(corpo));
 }
 
-function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFiscais = null }) {
+function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFiscais = null, origensPermitidas = [] }) {
   if (typeof verificarBanco !== "function") throw new TypeError("verificarBanco obrigatório");
+  if (!Array.isArray(origensPermitidas) || origensPermitidas.some(origin => {
+    try {
+      const url = new URL(origin);
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      return !["http:", "https:"].includes(url.protocol) || url.origin !== origin ||
+        (url.protocol === "http:" && !local);
+    }
+    catch { return true; }
+  })) throw new TypeError("Origens fiscais inválidas");
+  const origens = new Set(origensPermitidas);
   return http.createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (req, res) => {
+    const origin = req.headers.origin || "";
+    const corsHeaders = origens.has(origin) ? {
+      "Access-Control-Allow-Origin": origin,
+      "Vary": "Origin",
+    } : {};
+    if (req.method === "OPTIONS") {
+      if (!origens.has(origin)) return responder(res, 403, { status: "forbidden" });
+      res.writeHead(204, {
+        ...corsHeaders,
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Access-Control-Max-Age": "600",
+        "Cache-Control": "no-store",
+      });
+      return res.end();
+    }
+    if (Object.keys(corsHeaders).length) {
+      for (const [name, value] of Object.entries(corsHeaders)) res.setHeader(name, value);
+    }
     const q = req.url.indexOf("?");
     const caminho = q < 0 ? req.url : req.url.slice(0, q);
     const query = q < 0 ? "" : req.url.slice(q + 1);
@@ -62,6 +92,7 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "default-src 'none'; sandbox",
           "Referrer-Policy": "no-referrer",
+          ...corsHeaders,
         });
         return res.end(bytes);
       } catch (error) {

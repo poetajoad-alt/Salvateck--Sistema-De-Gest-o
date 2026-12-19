@@ -50,3 +50,10 @@ Não habilitar CORS amplo. Não publicar em produção sem rever IAM mínimo,
 credenciais, isolamento, TLS/proxy, auditoria de acesso, limites de requisições
 e retenção; não incluir documentos ou tokens em logs. O Storage continua
 privado; a API não concede acessos diretos aos clientes.
+
+
+## Tela administrativa de notas fiscais
+
+A página `notas-fiscais.html` é uma consulta documental para administradores. Ela lista notas com filtros de status/período, apresenta os dados fiscais e baixa XML/PDF pelo endpoint autenticado. Não calcula indicadores financeiros nem substitui o Financeiro ou o Dashboard.
+
+Para acesso pelo navegador, configure `FISCAL_WEB_ORIGINS` no `.env` com as origens exatas autorizadas, separadas por vírgula (por exemplo, `http://localhost:5500,http://127.0.0.1:5500` em desenvolvimento), e reinicie a API com os arquivos Compose Firebase e fiscal. A lista é restrita a HTTPS ou HTTP local em desenvolvimento; não use curingas. Em produção, a página precisa apontar para uma API HTTPS publicada e incluir somente a origem oficial da aplicação nessa variável. O endereço da API pode ser definido antes de carregar `js/notas-fiscais.js` por `window.SALVATECK_INTEGRACOES_API`; sem essa configuração, a página usa `http://127.0.0.1:3015` para desenvolvimento local.
