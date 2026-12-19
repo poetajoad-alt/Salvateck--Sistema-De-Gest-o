@@ -209,3 +209,85 @@ test("PostgreSQL: arquivamento privado e retomada sem duplicar nem substituir", 
     } finally { await pool.end(); }
   }
 });
+
+test("PostgreSQL: consultas fiscais isolam prestador/ambiente, filtram datas e leem referências privadas", async () => {
+  assert.equal(process.env.PGDATABASE, "salvateck_integracoes_test");
+  assert.equal(process.env.SALVATECK_TEST_DB, "1");
+  const { criarConsultasFiscais } = require("../src/fiscal/consultas.cjs");
+  const { sha256 } = require("../src/fiscal/storage-privado.cjs");
+  const { randomInt } = require("node:crypto");
+  const pool = criarPool();
+  const ids = [];
+  const contexto = { ambiente:"sandbox", prestadorDocumento:"88888888888888" };
+  const bytes = Buffer.from("arquivo ficticio");
+  const hash = sha256(bytes);
+  let chamadasStorage = 0;
+  async function inserir(ambiente, prestador, numero, data, status) {
+    const chave = Array.from({ length:50 }, () => String(randomInt(10))).join("");
+    const {rows} = await pool.query(`INSERT INTO fiscal.notas_fiscais
+      (ambiente,chave_acesso,numero,prestador_documento,tomador_documento,tomador_nome,descricao_servico,
+       emitida_em,valor_bruto_centavos,valor_liquido_centavos,status,origem,xml_sha256,versao_xml,cliente_firebase_id,condominio_firebase_id)
+      VALUES ($1,$2,$3,$4,'11111111111111','Ficticio','Teste',$5,10000,10000,$6,'xml',$7,'1.01','cliente-ficticio','condominio-ficticio')
+      RETURNING id`, [ambiente,chave,numero,prestador,data,status,hash]);
+    ids.push(rows[0].id);
+    return {id:rows[0].id,chave};
+  }
+  try {
+    await migrar(pool);
+    const antiga = await inserir("sandbox",contexto.prestadorDocumento,"100","2026-12-01T02:59:59Z","valida");
+    const inicio = await inserir("sandbox",contexto.prestadorDocumento,"101","2026-12-01T03:00:00Z","valida");
+    const fim = await inserir("sandbox",contexto.prestadorDocumento,"102","2026-12-02T02:59:59Z","pendente_validacao");
+    const proxima = await inserir("sandbox",contexto.prestadorDocumento,"103","2026-12-02T03:00:00Z","valida");
+    const outraIdentidade = await inserir("sandbox","77777777777777","104","2026-12-01T12:00:00Z","valida");
+    const outroAmbiente = await inserir("producao",contexto.prestadorDocumento,"105","2026-12-01T12:00:00Z","valida");
+    const objeto = "fiscal/v1/sandbox/" + sha256(fim.chave) + "/xml-" + hash + ".xml";
+    await pool.query(`INSERT INTO fiscal.documentos_fiscais
+      (nota_fiscal_id,formato,bucket,objeto_privado,sha256,tamanho_bytes,geracao)
+      VALUES ($1,'xml','salvateck-fiscal-teste',$2,$3,$4,'123456789')`,[fim.id,objeto,hash,bytes.length]);
+    await pool.query("INSERT INTO fiscal.conflitos_importacao (nota_fiscal_id,sha256_recebido) VALUES ($1,$2)",[fim.id,"a".repeat(64)]);
+    const consultas = criarConsultasFiscais({
+      pool, contexto, obterStorage:async () => ({ler:async ref => {
+        chamadasStorage++;
+        assert.deepEqual(ref,{bucket:"salvateck-fiscal-teste",formato:"xml",objeto,sha256:hash,geracao:"123456789",tamanhoBytes:bytes.length});
+        return bytes;
+      }}),
+    });
+    const todas = await consultas.listar();
+    assert.deepEqual(todas.itens.map(n=>n.id),[proxima.id,fim.id,inicio.id,antiga.id]);
+    const periodo = "de=2026-12-01&ate=2026-12-01";
+    const primeira = await consultas.listar(periodo+"&limite=1");
+    assert.deepEqual(primeira.itens.map(n=>n.id),[fim.id]);
+    assert.equal(primeira.temMais,true);
+    const segunda = await consultas.listar(periodo+"&limite=1&pagina=2");
+    assert.deepEqual(segunda.itens.map(n=>n.id),[inicio.id]);
+    assert.equal(segunda.temMais,false);
+    const filtrada = await consultas.listar(periodo+"&status=valida&clienteId=cliente-ficticio&condominioId=condominio-ficticio&tomadorDocumento=11111111111111&numero=101");
+    assert.deepEqual(filtrada.itens.map(n=>n.id),[inicio.id]);
+    assert.deepEqual((await consultas.listar("clienteId=nao-existe")).itens,[]);
+    const nota = await consultas.detalhar(fim.id);
+    assert.equal(nota.status,"pendente_validacao");
+    assert.equal(nota.possuiConflito,true);
+    assert.equal(nota.valorBrutoCentavos,"10000");
+    assert.deepEqual(nota.documentos,[{formato:"xml",tamanhoBytes:bytes.length}]);
+    const json = JSON.stringify(nota);
+    for (const oculto of [objeto,hash,"salvateck-fiscal-teste","123456789"]) assert.equal(json.includes(oculto),false);
+    for (const id of [outraIdentidade.id,outroAmbiente.id]) {
+      assert.equal(await consultas.detalhar(id),null);
+      assert.equal(await consultas.baixar(id,"xml"),null);
+    }
+    assert.equal(await consultas.baixar(fim.id,"pdf"),null);
+    assert.equal(chamadasStorage,0);
+    assert.deepEqual(await consultas.baixar(fim.id,"xml"),bytes);
+    assert.equal(chamadasStorage,1);
+    await pool.query("UPDATE fiscal.documentos_fiscais SET objeto_privado='outra/pasta' WHERE nota_fiscal_id=$1",[fim.id]);
+    await assert.rejects(consultas.baixar(fim.id,"xml"),{statusCode:503});
+    assert.equal(chamadasStorage,1);
+    assert.equal((await consultas.detalhar(fim.id)).status,"pendente_validacao");
+  } finally {
+    try {
+      await pool.query("DELETE FROM fiscal.conflitos_importacao WHERE nota_fiscal_id=ANY($1::bigint[])",[ids]);
+      await pool.query("DELETE FROM fiscal.documentos_fiscais WHERE nota_fiscal_id=ANY($1::bigint[])",[ids]);
+      await pool.query("DELETE FROM fiscal.notas_fiscais WHERE id=ANY($1::bigint[])",[ids]);
+    } finally { await pool.end(); }
+  }
+});

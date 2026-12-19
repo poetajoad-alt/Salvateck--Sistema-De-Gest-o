@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { Readable } = require("node:stream");
 const { criarStoragePrivado, sha256 } = require("../src/fiscal/storage-privado.cjs");
 
 function falsoBucket() {
@@ -22,6 +23,12 @@ function falsoBucket() {
           } });
         },
         async getMetadata() { return [objetos.get(nome).m]; },
+        createReadStream(opts) {
+          const obj = objetos.get(nome);
+          assert.equal(opcoes.generation, obj.m.generation);
+          assert.equal(opts.decompress, false);
+          return Readable.from([obj.bytes]);
+        },
         async download() {
           const obj = objetos.get(nome);
           assert.equal(opcoes.generation, obj.m.generation);
@@ -78,4 +85,32 @@ test("Storage: rejeita caminho, hash e tamanho divergentes antes de gravar", asy
   await assert.rejects(storage.guardar({...d, sha256: "0".repeat(64)}));
   await assert.rejects(storage.guardar({...d, bytes: Buffer.alloc(2 * 1024 * 1024 + 1)}));
   assert.equal(objetos.size, 0);
+});
+
+test("Storage: leitura privada verifica referência, geração, conteúdo e tamanho antes de retornar", async () => {
+  const { bucket, objetos } = falsoBucket();
+  const storage = await criarStoragePrivado(bucket, "123456789");
+  const d = doc();
+  const geracao = await storage.guardar(d);
+  const ref = { bucket: bucket.name, formato: d.formato, sha256: d.sha256,
+    objeto: d.objeto, geracao, tamanhoBytes: d.bytes.length };
+  assert.deepEqual(await storage.ler(ref), d.bytes);
+  await assert.rejects(storage.ler({...ref, bucket:"outro-bucket"}));
+  await assert.rejects(storage.ler({...ref, geracao:"999"}));
+  await assert.rejects(storage.ler({...ref, objeto:"outra/pasta"}));
+  await assert.rejects(storage.ler({...ref, tamanhoBytes:1}));
+  const obj = objetos.get(d.objeto);
+  obj.m.metadata = { firebaseStorageDownloadTokens: "ficticio" };
+  await assert.rejects(storage.ler(ref), /inseguro/);
+  delete obj.m.metadata;
+  obj.m.contentEncoding = "gzip";
+  await assert.rejects(storage.ler(ref), /inseguro/);
+  delete obj.m.contentEncoding;
+  obj.bytes = Buffer.concat([d.bytes, Buffer.from("extra")]);
+  await assert.rejects(storage.ler(ref), /Tamanho/);
+  obj.bytes = Buffer.from(d.bytes);
+  obj.bytes[0] ^= 1;
+  await assert.rejects(storage.ler(ref), /Integridade/);
+  objetos.delete(d.objeto);
+  await assert.rejects(storage.ler(ref));
 });

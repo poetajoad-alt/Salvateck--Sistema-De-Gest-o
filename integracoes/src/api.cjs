@@ -1,5 +1,7 @@
 "use strict";
 const http = require("node:http");
+const { ErroConsulta } = require("./fiscal/consultas.cjs");
+const { MAX } = require("./fiscal/storage-privado.cjs");
 
 function responder(res, status, corpo) {
   res.writeHead(status, {
@@ -10,24 +12,63 @@ function responder(res, status, corpo) {
   res.end(JSON.stringify(corpo));
 }
 
-function criarApi({ verificarBanco, autorizarAdministrador = null }) {
+function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFiscais = null }) {
   if (typeof verificarBanco !== "function") throw new TypeError("verificarBanco obrigatório");
   return http.createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (req, res) => {
-    if (req.method !== "GET" || !["/health", "/ready", "/auth/me"].includes(req.url)) {
+    const q = req.url.indexOf("?");
+    const caminho = q < 0 ? req.url : req.url.slice(0, q);
+    const query = q < 0 ? "" : req.url.slice(q + 1);
+    const fiscalLista = caminho === "/fiscal/notas";
+    const fiscalItem = /^\/fiscal\/notas\/([^/]+)(?:\/documentos\/([^/]+))?$/.exec(caminho);
+    const rotaFiscal = fiscalLista || fiscalItem;
+    const authMe = req.url === "/auth/me";
+    if (req.method !== "GET" || (!rotaFiscal && !["/health", "/ready", "/auth/me"].includes(req.url)))
       return responder(res, 404, { status: "not_found" });
-    }
     if (req.url === "/health") return responder(res, 200, { status: "ok" });
-    if (req.url === "/auth/me") {
+    if (authMe || rotaFiscal) {
       if (typeof autorizarAdministrador !== "function") return responder(res, 503, { status: "auth_unavailable" });
+      let sessao;
       try {
-        const sessao = await autorizarAdministrador(req.headers.authorization);
+        sessao = await autorizarAdministrador(req.headers.authorization);
         if (!sessao || sessao.role !== "admin" || typeof sessao.uid !== "string" || !sessao.uid)
           return responder(res, 403, { status: "forbidden" });
-        return responder(res, 200, { status: "ok", uid: sessao.uid, role: "admin" });
       } catch (error) {
         if (error?.statusCode === 401) return responder(res, 401, { status: "unauthenticated" });
         if (error?.statusCode === 403) return responder(res, 403, { status: "forbidden" });
         return responder(res, 503, { status: "auth_unavailable" });
+      }
+      if (authMe) return responder(res, 200, { status: "ok", uid: sessao.uid, role: "admin" });
+      if (!consultasFiscais) return responder(res, 503, { status: "fiscal_unavailable" });
+      try {
+        if (req.url.length > 2300 || (fiscalItem && query !== ""))
+          return responder(res, 400, { status: "invalid_request" });
+        if (fiscalLista) return responder(res, 200, await consultasFiscais.listar(query));
+        const [, id, formato] = fiscalItem;
+        if (!formato) {
+          const nota = await consultasFiscais.detalhar(id);
+          return nota ? responder(res, 200, nota) : responder(res, 404, { status: "not_found" });
+        }
+        const bytes = await consultasFiscais.baixar(id, formato);
+        if (bytes === null) return responder(res, 404, { status: "not_found" });
+        if (!["xml","pdf"].includes(formato) || !/^[1-9]\d{0,18}$/.test(id) ||
+            !Buffer.isBuffer(bytes) || !bytes.length || bytes.length > MAX[formato])
+          return responder(res, 503, { status: "fiscal_unavailable" });
+        // Não redireciona nem usa URLs assinadas/tokens de download.
+        res.writeHead(200, {
+          "Content-Type": formato === "xml" ? "application/xml" : "application/pdf",
+          "Content-Disposition": 'attachment; filename="nfse-' + id + "." + formato + '"',
+          "Content-Length": bytes.length,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          "Referrer-Policy": "no-referrer",
+        });
+        return res.end(bytes);
+      } catch (error) {
+        // Não expor erros de SQL, Storage, dados fiscais ou caminhos internos.
+        if (error instanceof ErroConsulta && error.statusCode === 400)
+          return responder(res, 400, { status: "invalid_request" });
+        return responder(res, 503, { status: "fiscal_unavailable" });
       }
     }
     try {

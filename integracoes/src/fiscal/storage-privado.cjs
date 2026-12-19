@@ -28,8 +28,39 @@ async function criarStoragePrivado(bucket, projetoNumero) {
       throw new Error("Integridade do documento fiscal divergente");
     return geracao;
   }
+  // Leitura baseada somente na referência persistida, conferida antes de responder.
+  async function ler(d) {
+    if (d?.bucket !== bucket.name || !Object.hasOwn(MIME, d.formato) ||
+        !Number.isInteger(d.tamanhoBytes) || d.tamanhoBytes <= 0 || d.tamanhoBytes > MAX[d.formato] ||
+        typeof d.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(d.sha256) ||
+        !geracaoValida(d.geracao) ||
+        typeof d.objeto !== "string" ||
+        !/^fiscal\/v1\/(sandbox|producao)\/[0-9a-f]{64}\/(xml|pdf)-[0-9a-f]{64}\.(xml|pdf)$/.test(d.objeto) ||
+        !d.objeto.endsWith("/" + d.formato + "-" + d.sha256 + "." + d.formato))
+      throw new Error("Referência fiscal inválida");
+    const [m] = await bucket.file(d.objeto).getMetadata();
+    if (m.generation !== d.geracao || String(m.size) !== String(d.tamanhoBytes) ||
+        m.contentType !== MIME[d.formato] || m.contentEncoding ||
+        m.metadata?.firebaseStorageDownloadTokens !== undefined)
+      throw new Error("Objeto fiscal divergente ou inseguro");
+    // Limite explícito mesmo se um provedor devolver mais dados que o metadado.
+    const stream = bucket.file(d.objeto, { generation: d.geracao }).createReadStream({ decompress: false, validation: "crc32c" });
+    const partes = [];
+    let total = 0;
+    for await (const chunk of stream) {
+      total += chunk.length;
+      if (total > d.tamanhoBytes) throw new Error("Tamanho do documento divergente");
+      partes.push(chunk);
+    }
+    const bytes = Buffer.concat(partes, total);
+    if (total !== d.tamanhoBytes || sha256(bytes) !== d.sha256)
+      throw new Error("Integridade do documento fiscal divergente");
+    return bytes;
+  }
+
   return {
     bucket: bucket.name,
+    ler,
     async guardar(d, geracaoEsperada = null) {
       if (!Object.hasOwn(MIME, d?.formato) || !Buffer.isBuffer(d.bytes) ||
           d.bytes.length < 1 || d.bytes.length > MAX[d.formato] ||

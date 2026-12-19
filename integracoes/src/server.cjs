@@ -3,13 +3,15 @@ const { criarPool } = require("./database.cjs");
 const { verificarMigracoes } = require("./migrations.cjs");
 const { criarApi } = require("./api.cjs");
 const { configurarFirebase } = require("./auth/firebase.cjs");
+const { configurarConsultasFiscais } = require("./fiscal/consultas.cjs");
 
 const port = Number(process.env.PORT || 3015);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT inválida");
 const autorizarAdministrador = configurarFirebase(process.env);
 const pool = criarPool();
 pool.on("error", () => console.error("Conexão ociosa do banco interrompida"));
-const server = criarApi({ verificarBanco: () => verificarMigracoes(pool), autorizarAdministrador });
+const consultasFiscais = autorizarAdministrador ? configurarConsultasFiscais(pool) : null;
+const server = criarApi({ verificarBanco: () => verificarMigracoes(pool), autorizarAdministrador, consultasFiscais });
 server.listen(port, process.env.HOST || "127.0.0.1", () => console.log("API de integrações ativa"));
 server.on("error", () => {
   console.error("Falha ao iniciar API");

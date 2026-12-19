@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test integracoes/testes/cobrancas.test.cjs integracoes/testes/laudos.test.cjs integracoes/testes/api.test.cjs integracoes/testes/auth.test.cjs integracoes/testes/storage-privado.test.cjs
+      - run: node --test integracoes/testes/cobrancas.test.cjs integracoes/testes/laudos.test.cjs integracoes/testes/api.test.cjs integracoes/testes/auth.test.cjs integracoes/testes/storage-privado.test.cjs integracoes/testes/consultas-fiscais.test.cjs
   banco:
     runs-on: ubuntu-latest
     services:
