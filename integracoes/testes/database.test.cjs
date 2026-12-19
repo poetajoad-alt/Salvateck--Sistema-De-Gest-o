@@ -22,10 +22,12 @@ test("PostgreSQL: migrations concorrentes e inbox sem eventos duplicados", async
     await pool.query(sql, [id]);
     try {
       await assert.rejects(pool.query(sql, [id]), { code: "23505" });
-      await assert.rejects(pool.query(sql.replace("'sicoob'", "'asaas'"), [id]), { code: "23514" });
+      await pool.query(sql.replace("'sicoob'", "'asaas'"), [id]);
+      await assert.rejects(pool.query(sql.replace("'sicoob'", "'asaas'"), [id]), { code: "23505" });
+      await assert.rejects(pool.query(sql.replace("'sicoob'", "'desconhecido'"), [id]), { code: "23514" });
       await pool.query(sql.replace("'sicoob'", "'nfse'"), [id]);
     } finally {
-      await pool.query("DELETE FROM integracao.eventos WHERE provedor IN ('sicoob', 'nfse') AND ambiente='sandbox' AND evento_externo_id=$1", [id]);
+      await pool.query("DELETE FROM integracao.eventos WHERE provedor IN ('sicoob', 'nfse', 'asaas') AND ambiente='sandbox' AND evento_externo_id=$1", [id]);
     }
   } finally { await pool.end(); }
 });
@@ -70,6 +72,10 @@ test("PostgreSQL: integridade fiscal e bancária", async () => {
       (parcela_id,ambiente,conta_ref,referencia_interna)
       VALUES ($1,'sandbox','conta-teste',$2) RETURNING id`;
     const boleto = (await client.query(boletoSql, [parcela, uuid()])).rows[0].id;
+    await rejeitar("UPDATE cobrancas.cobrancas SET metodo_pagamento='pix' WHERE id=$1",[cobranca],"23514");
+    await client.query("UPDATE cobrancas.cobrancas SET metodo_pagamento='boleto_parcelado' WHERE id=$1",[cobranca]);
+    await client.query("UPDATE cobrancas.boletos SET provedor='asaas' WHERE id=$1",[boleto]);
+    await rejeitar("UPDATE cobrancas.boletos SET provedor='invalido' WHERE id=$1",[boleto],"23514");
     await rejeitar(boletoSql, [parcela, uuid()], "23505");
     const pagamentoSql = `INSERT INTO cobrancas.pagamentos
       (parcela_id,boleto_id,ambiente,origem,conta_ref,referencia_externa,natureza,valor_bruto_centavos,ocorrido_em)
