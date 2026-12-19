@@ -42,7 +42,7 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
       if (!origens.has(origin)) return responder(res, 403, { status: "forbidden" });
       res.writeHead(204, {
         ...corsHeaders,
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
         "Access-Control-Allow-Headers": "Authorization, Content-Type",
         "Access-Control-Max-Age": "600",
         "Cache-Control": "no-store",
@@ -60,7 +60,9 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
     const rotaFiscal = fiscalLista || fiscalItem;
     const authMe = req.url === "/auth/me";
     const consultaRascunho = req.method === "GET" && /^\/cobrancas\/notas\/([^/]+)$/.exec(req.url);
-    const rotaRascunho = consultaRascunho || (req.method === "POST" && req.url === "/cobrancas/rascunhos");
+    const editarRascunho = req.method === "PATCH" && /^\/cobrancas\/rascunhos\/([^/]+)$/.exec(req.url);
+    const cancelarRascunho = req.method === "POST" && /^\/cobrancas\/rascunhos\/([^/]+)\/cancelar$/.exec(req.url);
+    const rotaRascunho = consultaRascunho || editarRascunho || cancelarRascunho || (req.method === "POST" && req.url === "/cobrancas/rascunhos");
     if (!rotaRascunho && (req.method !== "GET" || (!rotaFiscal && !["/health", "/ready", "/auth/me"].includes(req.url))))
       return responder(res, 404, { status: "not_found" });
     if (req.url === "/health") return responder(res, 200, { status: "ok" });
@@ -81,6 +83,8 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
         if (!rascunhos) return responder(res,503,{status:"billing_unavailable"});
         try {
           if (consultaRascunho) return responder(res,200,await rascunhos.consultar(consultaRascunho[1]));
+          if (editarRascunho) return responder(res,200,await rascunhos.editar(editarRascunho[1],await lerJson(req),sessao.uid));
+          if (cancelarRascunho) return responder(res,200,await rascunhos.cancelar(cancelarRascunho[1],await lerJson(req),sessao.uid));
           return responder(res,201,await rascunhos.criar(await lerJson(req),sessao.uid));
         }
         catch(e) { return e instanceof ErroCobranca ? responder(res,e.statusCode,{status:e.message}) : responder(res,503,{status:"billing_unavailable"}); }

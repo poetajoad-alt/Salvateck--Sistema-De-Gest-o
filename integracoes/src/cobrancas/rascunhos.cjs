@@ -67,6 +67,58 @@ function criarRascunhos(pool, contexto) {
       ORDER BY c.id DESC LIMIT 100`,[notaId,contexto.ambiente,contexto.prestadorDocumento]);
     return {itens:rows.map(r=>({...r,aprovacaoDisponivel:false}))};
   }
-  return {criar,consultar};
+  async function alterar(id,dados,uid,acao) {
+    if(typeof id!=="string" || !/^[1-9]\d{0,18}$/.test(id) || BigInt(id)>9223372036854775807n ||
+       !dados || typeof dados!=="object" || Array.isArray(dados) ||
+       !Number.isInteger(dados.versao) || dados.versao<1 || dados.versao>=2147483647 ||
+       typeof uid!=="string" || !uid.trim() || uid.length>128 ||
+       !["edicao","cancelamento"].includes(acao)) throw new ErroCobranca(400,"invalid_request");
+    const permitidos=acao==="edicao"?["versao","metodo","totalCentavos","parcelas"]:["versao","motivo"];
+    if(Object.keys(dados).some(k=>!permitidos.includes(k))) throw new ErroCobranca(400,"invalid_request");
+    if(acao==="cancelamento" && (typeof dados.motivo!=="string" || !dados.motivo.trim() || dados.motivo.trim().length>500))
+      throw new ErroCobranca(400,"invalid_request");
+    const c=await pool.connect();
+    try {
+      await c.query("BEGIN");
+      const {rows:[n]}=await c.query(`SELECT n.* FROM fiscal.notas_fiscais n JOIN cobrancas.cobrancas b
+        ON b.nota_fiscal_id=n.id AND b.ambiente=n.ambiente
+        WHERE b.id=$1 AND n.ambiente=$2 AND n.prestador_documento=$3 FOR UPDATE OF n`,[id,contexto.ambiente,contexto.prestadorDocumento]);
+      if(!n) throw new ErroCobranca(404,"not_found");
+      const {rows:[b]}=await c.query("SELECT * FROM cobrancas.cobrancas WHERE id=$1 FOR UPDATE",[id]);
+      if(b.status!=="rascunho") throw new ErroCobranca(409,"cobranca_nao_editavel");
+      if(b.versao!==dados.versao) throw new ErroCobranca(409,"versao_divergente");
+      const {rows:ps}=await c.query(`SELECT p.id,p.numero,p.valor_centavos::text AS "valorCentavos",to_char(p.vencimento,'YYYY-MM-DD') AS vencimento,p.status,p.financeiro_firebase_id
+        FROM cobrancas.parcelas p WHERE p.cobranca_id=$1 ORDER BY p.numero FOR UPDATE OF p`,[id]);
+      const {rows:[v]}=await c.query(`SELECT EXISTS(SELECT 1 FROM cobrancas.parcelas p WHERE p.cobranca_id=$1 AND
+        (EXISTS(SELECT 1 FROM cobrancas.boletos x WHERE x.parcela_id=p.id) OR
+         EXISTS(SELECT 1 FROM cobrancas.pix x WHERE x.parcela_id=p.id) OR
+         EXISTS(SELECT 1 FROM cobrancas.pagamentos x WHERE x.parcela_id=p.id))) AS vinculo`,[id]);
+      if(v.vinculo || ps.some(p=>p.status!=="planejada" || p.financeiro_firebase_id!==null))
+        throw new ErroCobranca(409,"cobranca_com_vinculos");
+      const anterior={status:b.status,metodo:b.metodo_pagamento,totalCentavos:b.valor_total_centavos,
+        parcelas:ps.map(({numero,valorCentavos,vencimento,status})=>({numero,valorCentavos,vencimento,status}))};
+      let posterior;
+      if(acao==="edicao") {
+        const d=validarRascunho({notaId:String(n.id),metodo:dados.metodo,totalCentavos:dados.totalCentavos,parcelas:dados.parcelas});
+        const {rows:[f]}=await c.query("SELECT EXISTS(SELECT 1 FROM fiscal.conflitos_importacao WHERE nota_fiscal_id=$1) AS conflito",[n.id]);
+        if(!["pendente_validacao","valida"].includes(n.status) || f.conflito) throw new ErroCobranca(409,"nota_inelegivel");
+        if(n.valor_liquido_centavos===null || BigInt(n.valor_liquido_centavos)!==BigInt(d.totalCentavos))
+          throw new ErroCobranca(409,"valor_divergente");
+        await c.query("DELETE FROM cobrancas.parcelas WHERE cobranca_id=$1",[id]);
+        for(const p of d.parcelas) await c.query("INSERT INTO cobrancas.parcelas(cobranca_id,ambiente,numero,valor_centavos,vencimento) VALUES($1,$2,$3,$4,$5)",[id,b.ambiente,p.numero,p.valorCentavos,p.vencimento]);
+        await c.query("UPDATE cobrancas.cobrancas SET metodo_pagamento=$2,valor_total_centavos=$3,quantidade_parcelas=$4,versao=versao+1,atualizada_em=now() WHERE id=$1",[id,d.metodo,d.totalCentavos,d.parcelas.length]);
+        posterior={status:"rascunho",metodo:d.metodo,totalCentavos:String(d.totalCentavos),parcelas:d.parcelas.map(p=>({...p,valorCentavos:String(p.valorCentavos),status:"planejada"}))};
+      } else {
+        await c.query("UPDATE cobrancas.parcelas SET status='cancelada',atualizada_em=now() WHERE cobranca_id=$1",[id]);
+        await c.query("UPDATE cobrancas.cobrancas SET status='cancelada',versao=versao+1,atualizada_em=now() WHERE id=$1",[id]);
+        posterior={...anterior,status:"cancelada",parcelas:anterior.parcelas.map(p=>({...p,status:"cancelada"}))};
+      }
+      await c.query(`INSERT INTO cobrancas.historico(cobranca_id,ambiente,versao_anterior,versao_nova,acao,responsavel_uid,motivo,anterior,posterior)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[id,b.ambiente,b.versao,b.versao+1,acao,uid,acao==="cancelamento"?dados.motivo.trim():null,JSON.stringify(anterior),JSON.stringify(posterior)]);
+      await c.query("COMMIT");
+      return {id,versao:b.versao+1,...posterior,aprovacaoDisponivel:false};
+    } catch(e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
+  }
+  return {criar,consultar,editar:(id,d,uid)=>alterar(id,d,uid,"edicao"),cancelar:(id,d,uid)=>alterar(id,d,uid,"cancelamento")};
 }
 module.exports={criarRascunhos,validarRascunho,ErroCobranca};
