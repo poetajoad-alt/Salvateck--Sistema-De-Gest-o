@@ -9,12 +9,14 @@
   "scripts": {
     "start": "node src/server.cjs",
     "migrate": "node src/migrate.cjs",
-    "test": "node --test testes/cobrancas.test.cjs testes/laudos.test.cjs testes/api.test.cjs testes/nfse-xml.test.cjs testes/auth.test.cjs testes/storage-privado.test.cjs testes/consultas-fiscais.test.cjs",
-    "test:db": "node --test testes/database.test.cjs"
+    "test": "node --test testes/cobrancas.test.cjs testes/laudos.test.cjs testes/api.test.cjs testes/nfse-xml.test.cjs testes/auth.test.cjs testes/storage-privado.test.cjs testes/consultas-fiscais.test.cjs testes/faturamento-pdf.test.cjs",
+    "test:db": "node --test testes/database.test.cjs",
+    "pdf:demo": "node src/fiscal/demo-faturamento.cjs"
   },
   "dependencies": {
     "pg": "8.16.3",
     "saxes": "6.0.0",
-    "firebase-admin": "13.10.0"
+    "firebase-admin": "13.10.0",
+    "pdfkit": "0.17.2"
   }
 }
