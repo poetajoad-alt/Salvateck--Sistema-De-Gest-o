@@ -342,6 +342,39 @@ test("PostgreSQL: rascunho transacional, escopo, valor e concorrência", async (
     await assert.rejects(criarRascunhos(pool,{...contexto,ambiente:"producao"}).editar(r.id,ed,"teste"),{statusCode:404});
     await assert.rejects(svc.editar(r.id,{...ed,totalCentavos:9000},"teste"),{statusCode:400});
     await assert.rejects(svc.cancelar(r.id,{versao:1,motivo:" "},"teste"),{statusCode:400});
+    // Falha injetada somente na conexão do serviço, depois das alterações SQL.
+    const poolFalha={connect:async()=>{
+      const client=await pool.connect();
+      return {query:async(sql,args)=>{
+        if(sql.includes("INSERT INTO cobrancas.historico")) throw new Error("falha de auditoria simulada");
+        return client.query(sql,args);
+      },release:()=>client.release()};
+    }};
+    const antes=(await svc.consultar(id)).itens[0];
+    await assert.rejects(criarRascunhos(poolFalha,contexto).editar(r.id,ed,"teste"),/falha de auditoria simulada/);
+    await assert.rejects(criarRascunhos(poolFalha,contexto).cancelar(r.id,{versao:1,motivo:"Teste"},"teste"),/falha de auditoria simulada/);
+    assert.deepEqual((await svc.consultar(id)).itens[0],antes);
+    assert.equal((await pool.query("SELECT count(*) AS n FROM cobrancas.historico WHERE cobranca_id=$1",[r.id])).rows[0].n,"0");
+    const parcela=(await pool.query("SELECT id FROM cobrancas.parcelas WHERE cobranca_id=$1",[r.id])).rows[0].id;
+    const uuid=require("node:crypto").randomUUID;
+    async function bloqueado(){
+      await assert.rejects(svc.editar(r.id,ed,"teste"),{statusCode:409,message:"cobranca_com_vinculos"});
+      await assert.rejects(svc.cancelar(r.id,{versao:1,motivo:"Teste"},"teste"),{statusCode:409,message:"cobranca_com_vinculos"});
+      assert.deepEqual((await svc.consultar(id)).itens[0],antes);
+    }
+    await pool.query("INSERT INTO cobrancas.boletos(parcela_id,ambiente,conta_ref,referencia_interna) VALUES($1,'sandbox','teste',$2)",[parcela,uuid()]);
+    try {await bloqueado();} finally {await pool.query("DELETE FROM cobrancas.boletos WHERE parcela_id=$1",[parcela]);}
+    await pool.query("INSERT INTO cobrancas.pix(parcela_id,ambiente,provedor,conta_ref,referencia_interna,status) VALUES($1,'sandbox','asaas','teste',$2,'solicitado')",[parcela,uuid()]);
+    try {await bloqueado();} finally {await pool.query("DELETE FROM cobrancas.pix WHERE parcela_id=$1",[parcela]);}
+    await pool.query("INSERT INTO cobrancas.pagamentos(parcela_id,ambiente,origem,conta_ref,referencia_externa,natureza,valor_bruto_centavos,ocorrido_em) VALUES($1,'sandbox','manual','teste',$2,'recebimento',10000,now())",[parcela,uuid()]);
+    try {await bloqueado();} finally {await pool.query("DELETE FROM cobrancas.pagamentos WHERE parcela_id=$1",[parcela]);}
+    await pool.query("UPDATE cobrancas.parcelas SET financeiro_firebase_id='teste' WHERE id=$1",[parcela]);
+    try {await bloqueado();} finally {await pool.query("UPDATE cobrancas.parcelas SET financeiro_firebase_id=NULL WHERE id=$1",[parcela]);}
+    await pool.query("UPDATE cobrancas.cobrancas SET status='aprovada' WHERE id=$1",[r.id]);
+    try {
+      await assert.rejects(svc.editar(r.id,ed,"teste"),{statusCode:409,message:"cobranca_nao_editavel"});
+      await assert.rejects(svc.cancelar(r.id,{versao:1,motivo:"Teste"},"teste"),{statusCode:409,message:"cobranca_nao_editavel"});
+    } finally {await pool.query("UPDATE cobrancas.cobrancas SET status='rascunho' WHERE id=$1",[r.id]);}
     const concorrentes=await Promise.allSettled([svc.editar(r.id,ed,"editor"),svc.editar(r.id,ed,"editor")]);
     assert.equal(concorrentes.filter(x=>x.status==="fulfilled").length,1);
     assert.equal(concorrentes.find(x=>x.status==="rejected").reason.message,"versao_divergente");
