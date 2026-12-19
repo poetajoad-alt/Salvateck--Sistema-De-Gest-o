@@ -326,6 +326,20 @@ test("PostgreSQL: rascunho transacional, escopo, valor e concorrência", async (
     assert.equal(r.status,"rascunho"); assert.equal(r.aprovacaoDisponivel,false);
     const p=await pool.query("SELECT valor_centavos,status FROM cobrancas.parcelas WHERE cobranca_id=$1",[r.id]);
     assert.deepEqual(p.rows,[{valor_centavos:"10000",status:"planejada"}]);
+    const consulta=await svc.consultar(id);
+    assert.equal(consulta.itens.length,1);
+    assert.equal(consulta.itens[0].id,r.id);
+    assert.equal(consulta.itens[0].totalCentavos,"10000");
+    assert.equal(consulta.itens[0].statusFiscal,"pendente_validacao");
+    assert.equal(consulta.itens[0].aprovacaoDisponivel,false);
+    assert.deepEqual(consulta.itens[0].parcelas,[{numero:1,valorCentavos:"10000",vencimento:"2027-01-10",status:"planejada"}]);
+    assert.deepEqual(await criarRascunhos(pool,{...contexto,ambiente:"producao"}).consultar(id),{itens:[]});
+    assert.deepEqual(await criarRascunhos(pool,{...contexto,prestadorDocumento:"77777777777777"}).consultar(id),{itens:[]});
+    await assert.rejects(svc.consultar("abc"),{statusCode:400});
+    await pool.query("UPDATE cobrancas.cobrancas SET status='cancelada' WHERE id=$1",[r.id]);
+    const novo=await svc.criar(d,"teste");
+    const historico=await svc.consultar(id);
+    assert.deepEqual(historico.itens.map(x=>[x.id,x.status]),[[novo.id,"rascunho"],[r.id,"cancelada"]]);
   } finally {
     try { if(id) {
       await pool.query("DELETE FROM cobrancas.parcelas WHERE cobranca_id IN (SELECT id FROM cobrancas.cobrancas WHERE nota_fiscal_id=$1)",[id]);

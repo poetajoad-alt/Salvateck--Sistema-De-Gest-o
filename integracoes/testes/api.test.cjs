@@ -65,3 +65,21 @@ test("rota de rascunhos exige admin e não permite aprovação",async()=>{
     assert.equal((await fetch(base+"/cobrancas/1/aprovar",{method:"POST"})).status,404);
   } finally {await new Promise(resolve=>server.close(resolve));}
 });
+
+test("consulta de cobranças por nota exige administrador",async()=>{
+  const server=criarApi({verificarBanco:async()=>true,
+    autorizarAdministrador:async token=>{
+      if(!token) throw Object.assign(new Error(),{statusCode:401});
+      return {uid:"teste",role:token==="Bearer admin"?"admin":"cliente"};
+    },
+    rascunhos:{consultar:async id=>{assert.equal(id,"1");return {itens:[]};}}
+  });
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  try {
+    const url="http://127.0.0.1:"+server.address().port+"/cobrancas/notas/1";
+    assert.equal((await fetch(url)).status,401);
+    assert.equal((await fetch(url,{headers:{Authorization:"Bearer cliente"}})).status,403);
+    const r=await fetch(url,{headers:{Authorization:"Bearer admin"}});
+    assert.equal(r.status,200);assert.deepEqual(await r.json(),{itens:[]});
+  } finally {await new Promise(resolve=>server.close(resolve));}
+});
