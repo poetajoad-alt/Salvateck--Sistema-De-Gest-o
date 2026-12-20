@@ -132,7 +132,7 @@ function showDetail(note) {
     ${field("Prestador", note.prestadorDocumento)}${field("Valor bruto", cents(note.valorBrutoCentavos))}
     ${field("Valor líquido", cents(note.valorLiquidoCentavos))}${field("Retenções", cents(note.retencoesCentavos))}
     ${field("Chave de acesso", note.chaveAcesso, true)}${field("Descrição do serviço", note.descricaoServico, true)}
-  </div><section class="fiscal-documents"><h3>Documentos disponíveis</h3>${docHtml || '<p class="fiscal-detail-warning">Esta nota ainda não possui XML ou PDF arquivado.</p>'}</section><a class="fiscal-download" style="display:flex;align-items:center;justify-content:center;margin-top:16px;text-decoration:none;min-height:44px" href="cobrancas.html?nota=${encodeURIComponent(note.id)}">Configurar cobrança</a>`;
+  </div><section class="fiscal-documents"><h3>Documentos disponíveis</h3>${docHtml || '<p class="fiscal-detail-warning">Esta nota ainda não possui XML ou PDF arquivado.</p>'}</section><a class="fiscal-download" style="display:flex;align-items:center;justify-content:center;margin-top:16px;text-decoration:none;min-height:44px" href="cobrancas.html?nota=${encodeURIComponent(note.id)}">Configurar cobrança</a><a class="fiscal-download" style="display:block;margin-top:12px" href="conciliacao-fiscal.html?nota=${encodeURIComponent(note.id)}">Consultar conciliação de OSs</a>`;
   els.modal.hidden = false;
   document.body.style.overflow = "hidden";
   els.modal.querySelector("[data-close-detail]")?.focus();

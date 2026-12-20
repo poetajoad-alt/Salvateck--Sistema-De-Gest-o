@@ -57,7 +57,8 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
     const query = q < 0 ? "" : req.url.slice(q + 1);
     const fiscalLista = caminho === "/fiscal/notas";
     const fiscalItem = /^\/fiscal\/notas\/([^/]+)(?:\/documentos\/([^/]+))?$/.exec(caminho);
-    const rotaFiscal = fiscalLista || fiscalItem;
+    const fiscalConciliacao = /^\/fiscal\/notas\/([^/]+)\/conciliacao$/.exec(caminho);
+    const rotaFiscal = fiscalLista || fiscalItem || fiscalConciliacao;
     const authMe = req.url === "/auth/me";
     const consultaRascunho = req.method === "GET" && /^\/cobrancas\/notas\/([^/]+)$/.exec(req.url);
     const editarRascunho = req.method === "PATCH" && /^\/cobrancas\/rascunhos\/([^/]+)$/.exec(req.url);
@@ -96,6 +97,11 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
         if (req.url.length > 2300 || (fiscalItem && query !== ""))
           return responder(res, 400, { status: "invalid_request" });
         if (fiscalLista) return responder(res, 200, await consultasFiscais.listar(query));
+        if (fiscalConciliacao) {
+          if (query || typeof consultasFiscais.conciliacao !== "function") return responder(res,400,{status:"invalid_request"});
+          const dados = await consultasFiscais.conciliacao(fiscalConciliacao[1]);
+          return dados ? responder(res,200,dados) : responder(res,404,{status:"not_found"});
+        }
         const [, id, formato] = fiscalItem;
         if (!formato) {
           const nota = await consultasFiscais.detalhar(id);

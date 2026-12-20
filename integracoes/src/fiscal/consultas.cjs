@@ -114,7 +114,26 @@ function criarConsultasFiscais({ pool, contexto, obterStorage }) {
       });
     } finally { downloadsAtivos--; }
   }
-  return { listar, detalhar, baixar };
+  async function conciliacao(id) {
+    validarId(id);
+    const nota = await detalhar(id);
+    if (!nota) return null;
+    const { rows } = await pool.query(
+      `SELECT o.os_firebase_id AS "osId", o.codigo_os AS "codigo", o.valor_centavos::text AS "valorCentavos",
+        (o.valor_centavos - COALESCE((SELECT sum(a.valor_centavos) FROM fiscal.nota_os_alocacoes a
+          WHERE a.ambiente=o.ambiente AND a.os_firebase_id=o.os_firebase_id AND a.status='confirmada'),0))::text AS "saldoCentavos"
+        FROM fiscal.os_faturaveis o JOIN fiscal.notas_fiscais n ON n.ambiente=o.ambiente AND n.prestador_documento=o.prestador_documento AND n.tomador_documento=o.tomador_documento
+        WHERE n.ambiente=$1 AND n.prestador_documento=$2 AND n.id=$3 AND n.status='valida'
+        AND NOT EXISTS (SELECT 1 FROM fiscal.conflitos_importacao c WHERE c.nota_fiscal_id=n.id)
+        ORDER BY o.codigo_os,o.os_firebase_id LIMIT 101`, [...escopo,id]);
+    const vinculos = await pool.query(
+      `SELECT a.id::text AS id, o.codigo_os AS codigo, a.valor_centavos::text AS "valorCentavos", a.status
+        FROM fiscal.nota_os_alocacoes a JOIN fiscal.notas_fiscais n ON n.id=a.nota_fiscal_id AND n.ambiente=a.ambiente
+        JOIN fiscal.os_faturaveis o ON o.ambiente=a.ambiente AND o.os_firebase_id=a.os_firebase_id
+        WHERE n.ambiente=$1 AND n.prestador_documento=$2 AND n.id=$3 ORDER BY a.id DESC LIMIT 101`, [...escopo,id]);
+    return { nota, candidatas:rows.slice(0,100), vinculos:vinculos.rows.slice(0,100), listaLimitada:rows.length>100||vinculos.rows.length>100, confirmacaoDisponivel:false };
+  }
+  return { listar, detalhar, baixar, conciliacao };
 }
 function configurarConsultasFiscais(pool, env = process.env) {
   const contexto = { ambiente: env.FISCAL_AMBIENTE, prestadorDocumento: env.FISCAL_PRESTADOR_DOCUMENTO };
