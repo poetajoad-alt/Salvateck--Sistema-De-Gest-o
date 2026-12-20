@@ -1,3 +1,4 @@
+import { pertenceAoNovoCiclo } from "./ciclo-operacional.mjs";
 import { identificarNovoRegistro, exigirNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
@@ -424,7 +425,7 @@ function normalizeEntry(entry, documentId = "") {
 async function loadEntries() {
   const snapshot = await getDocs(collection(db, "financeiro"));
 
-  entries = snapshot.docs.map((documentSnapshot) =>
+  entries = snapshot.docs.filter((d) => pertenceAoNovoCiclo(d.data())).map((documentSnapshot) =>
     normalizeEntry(documentSnapshot.data(), documentSnapshot.id),
   );
 
@@ -545,6 +546,7 @@ async function loadFinancialLinks() {
 
   if (ordersResult.status === "fulfilled") {
     orders = ordersResult.value.docs
+      .filter((d) => pertenceAoNovoCiclo(d.data()))
       .map(mapOrderDocument)
       .sort((orderA, orderB) =>
         orderA.codigo.localeCompare(orderB.codigo, "pt-BR"),

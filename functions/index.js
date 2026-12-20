@@ -485,6 +485,7 @@ function mapearOcupacaoDaAgenda(snapshot, ordemIgnoradaId = "") {
     }
 
     const ordem = ordemSnapshot.data() || {};
+    if (ordem.versaoFluxo !== 2) continue;
 
     const modoAtendimento = texto(ordem.atendimento?.modo).toLowerCase();
 
@@ -1928,6 +1929,7 @@ exports.processarLembretesAgenda = onSchedule(
     for (const snapshot of snapshots) {
       for (const ordemSnapshot of snapshot.docs) {
         const ordem = ordemSnapshot.data() || {};
+        if (ordem.versaoFluxo !== 2) continue;
 
         if (texto(ordem.status) !== "agendada") {
           continue;

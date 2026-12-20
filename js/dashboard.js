@@ -1,3 +1,4 @@
+import { pertenceAoNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -438,7 +439,7 @@ function isUnlinkedInspectionRequiringOrder(inspection) {
 async function loadCollection(collectionName) {
   const snapshot = await getDocs(collection(db, collectionName));
 
-  return snapshot.docs.map((documentSnapshot) => ({
+  return snapshot.docs.filter((d) => !["ordens", "vistorias", "financeiro"].includes(collectionName) || pertenceAoNovoCiclo(d.data())).map((documentSnapshot) => ({
     id: documentSnapshot.id,
     ...documentSnapshot.data(),
   }));

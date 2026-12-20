@@ -1,3 +1,4 @@
+import { pertenceAoNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -610,6 +611,7 @@ async function carregarSolicitacoesDoFirestore() {
   const resultado = await getDocs(consulta);
 
   ordens = resultado.docs
+    .filter((d) => pertenceAoNovoCiclo(d.data()))
     .map(normalizarOrdemParaSolicitacao)
     .filter((solicitacao) => {
       return solicitacao.ativo && !solicitacao.arquivado;
