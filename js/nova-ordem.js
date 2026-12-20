@@ -1,3 +1,4 @@
+import { identificarNovoRegistro, exigirNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -767,6 +768,8 @@ async function saveOrderDirectlyInFirestore({
         throw new Error("INSPECTION_NOT_FOUND");
       }
 
+      exigirNovoCiclo(inspectionSnapshot.data());
+
       if (inspectionSnapshot.data().ordemVinculada === true) {
         throw new Error("INSPECTION_ALREADY_LINKED");
       }
@@ -808,7 +811,7 @@ async function saveOrderDirectlyInFirestore({
       atualizadoEm: serverTimestamp(),
     });
 
-    transaction.set(orderReference, orderData);
+    transaction.set(orderReference, identificarNovoRegistro(orderData));
 
     if (inspectionReference) {
       transaction.update(inspectionReference, {

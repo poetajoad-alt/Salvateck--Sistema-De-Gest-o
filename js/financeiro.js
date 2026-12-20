@@ -1,3 +1,4 @@
+import { identificarNovoRegistro, exigirNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -1504,6 +1505,7 @@ async function saveEntry(event) {
 
   try {
     if (existing) {
+      exigirNovoCiclo(existing);
       await updateDoc(doc(db, "financeiro", existing.id), data);
     } else {
       const documentReference = doc(collection(db, "financeiro"));
@@ -1511,7 +1513,7 @@ async function saveEntry(event) {
       const code = `FIN-${documentReference.id.slice(0, 8).toUpperCase()}`;
 
       await setDoc(documentReference, {
-        ...data,
+        ...identificarNovoRegistro(data),
 
         id: documentReference.id,
 

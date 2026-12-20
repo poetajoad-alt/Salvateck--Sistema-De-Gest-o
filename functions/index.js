@@ -1232,6 +1232,10 @@ exports.criarAgendamentoSeguro = onCall(
           );
         }
 
+        if (vistoriaSnapshot.data()?.versaoFluxo !== 2) {
+          throw new HttpsError("failed-precondition", "Vistoria histórica não pode gerar OS.");
+        }
+
         if (vistoriaSnapshot.data()?.ordemVinculada === true) {
           throw new HttpsError(
             "already-exists",
@@ -1312,7 +1316,7 @@ exports.criarAgendamentoSeguro = onCall(
         { merge: true },
       );
 
-      transaction.set(ordemReference, ordem);
+      transaction.set(ordemReference, { ...ordem, versaoFluxo: 2 });
 
       if (vistoriaReference) {
         transaction.update(vistoriaReference, {

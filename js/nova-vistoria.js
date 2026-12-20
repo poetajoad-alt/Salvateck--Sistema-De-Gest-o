@@ -1,3 +1,4 @@
+import { identificarNovoRegistro, exigirNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -3228,6 +3229,7 @@ async function saveInspectionInFirestore() {
 
       const linkedOrderData = linkedOrderSnapshot.data();
 
+      exigirNovoCiclo(linkedOrderData);
       const linkedInspectionId = getOrderLinkedInspectionId(linkedOrderData);
 
       if (linkedInspectionId) {
@@ -3275,7 +3277,7 @@ async function saveInspectionInFirestore() {
       },
     );
 
-    transaction.set(inspectionReference, inspectionData);
+    transaction.set(inspectionReference, identificarNovoRegistro(inspectionData));
 
     if (orderReference) {
       transaction.update(orderReference, {
