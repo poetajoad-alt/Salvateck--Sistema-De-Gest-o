@@ -8,6 +8,9 @@ async function lerJson(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new ErroCobranca(400,"invalid_request"); }
 }
 const { ErroConsulta } = require("./fiscal/consultas.cjs");
+const { ErroValidacaoFiscal } = require("./fiscal/validar-nota.cjs");
+const { ErroSincronizacaoOs } = require("./fiscal/sincronizar-os.cjs");
+const { ErroConciliacao } = require("./fiscal/conciliacao.cjs");
 const { MAX } = require("./fiscal/storage-privado.cjs");
 
 function responder(res, status, corpo) {
@@ -20,7 +23,7 @@ function responder(res, status, corpo) {
   res.end(JSON.stringify(corpo));
 }
 
-function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFiscais = null, rascunhos = null, origensPermitidas = [] }) {
+function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFiscais = null, rascunhos = null, sincronizadorOs = null, validacaoFiscal = null, conciliacaoFiscal = null, origensPermitidas = [] }) {
   if (typeof verificarBanco !== "function") throw new TypeError("verificarBanco obrigatório");
   if (!Array.isArray(origensPermitidas) || origensPermitidas.some(origin => {
     try {
@@ -58,14 +61,20 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
     const fiscalLista = caminho === "/fiscal/notas";
     const fiscalItem = /^\/fiscal\/notas\/([^/]+)(?:\/documentos\/([^/]+))?$/.exec(caminho);
     const fiscalConciliacao = /^\/fiscal\/notas\/([^/]+)\/conciliacao$/.exec(caminho);
-    const rotaFiscal = fiscalLista || fiscalItem || fiscalConciliacao;
+    const validarNota = req.method === "POST" && /^\/fiscal\/notas\/([^/]+)\/validar$/.exec(caminho);
+    const sincronizarOrdens = req.method === "POST" && req.url === "/fiscal/ordens/sincronizar";
+    const sugerirAlocacao = req.method === "POST" && /^\/fiscal\/notas\/([^/]+)\/conciliacao\/alocacoes$/.exec(caminho);
+    const confirmarAlocacao = req.method === "POST" && /^\/fiscal\/alocacoes\/([^/]+)\/confirmar$/.exec(caminho);
+    const rejeitarAlocacao = req.method === "POST" && /^\/fiscal\/alocacoes\/([^/]+)\/rejeitar$/.exec(caminho);
+    const rotaFiscalLeitura = req.method === "GET" && (fiscalLista || fiscalItem || fiscalConciliacao);
+    const rotaFiscal = rotaFiscalLeitura || validarNota || sincronizarOrdens || sugerirAlocacao || confirmarAlocacao || rejeitarAlocacao;
     const authMe = req.url === "/auth/me";
     const consultaRascunho = req.method === "GET" && /^\/cobrancas\/notas\/([^/]+)$/.exec(req.url);
     const editarRascunho = req.method === "PATCH" && /^\/cobrancas\/rascunhos\/([^/]+)$/.exec(req.url);
     const cancelarRascunho = req.method === "POST" && /^\/cobrancas\/rascunhos\/([^/]+)\/cancelar$/.exec(req.url);
     const listaCobrancas = req.method === "GET" && caminho === "/cobrancas";
     const rotaRascunho = listaCobrancas || consultaRascunho || editarRascunho || cancelarRascunho || (req.method === "POST" && req.url === "/cobrancas/rascunhos");
-    if (!rotaRascunho && (req.method !== "GET" || (!rotaFiscal && !["/health", "/ready", "/auth/me"].includes(req.url))))
+    if (!rotaRascunho && !rotaFiscal && (req.method !== "GET" || !["/health", "/ready", "/auth/me"].includes(req.url)))
       return responder(res, 404, { status: "not_found" });
     if (req.url === "/health") return responder(res, 200, { status: "ok" });
     if (authMe || rotaFiscal || rotaRascunho) {
@@ -96,6 +105,30 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
       try {
         if (req.url.length > 2300 || (fiscalItem && query !== ""))
           return responder(res, 400, { status: "invalid_request" });
+        if (validarNota) {
+          if (!validacaoFiscal || query) return responder(res, 503, { status: "fiscal_unavailable" });
+          return responder(res, 200, await validacaoFiscal.validar(validarNota[1], await lerJson(req), sessao.uid));
+        }
+        if (sincronizarOrdens) {
+          if (!sincronizadorOs) return responder(res, 503, { status: "fiscal_unavailable" });
+          const corpo = await lerJson(req);
+          if (!corpo || typeof corpo !== "object" || Array.isArray(corpo) ||
+              Object.keys(corpo).some(key => key !== "ids"))
+            return responder(res, 400, { status: "invalid_request" });
+          return responder(res, 200, await sincronizadorOs.sincronizar(corpo.ids));
+        }
+        if (sugerirAlocacao) {
+          if (!conciliacaoFiscal || query) return responder(res, 503, { status: "fiscal_unavailable" });
+          return responder(res, 201, await conciliacaoFiscal.sugerir(sugerirAlocacao[1], await lerJson(req), sessao.uid));
+        }
+        if (confirmarAlocacao) {
+          if (!conciliacaoFiscal || query) return responder(res, 503, { status: "fiscal_unavailable" });
+          return responder(res, 200, await conciliacaoFiscal.confirmar(confirmarAlocacao[1], await lerJson(req), sessao.uid));
+        }
+        if (rejeitarAlocacao) {
+          if (!conciliacaoFiscal || query) return responder(res, 503, { status: "fiscal_unavailable" });
+          return responder(res, 200, await conciliacaoFiscal.rejeitar(rejeitarAlocacao[1], await lerJson(req), sessao.uid));
+        }
         if (fiscalLista) return responder(res, 200, await consultasFiscais.listar(query));
         if (fiscalConciliacao) {
           if (query || typeof consultasFiscais.conciliacao !== "function") return responder(res,400,{status:"invalid_request"});
@@ -126,8 +159,11 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
         return res.end(bytes);
       } catch (error) {
         // Não expor erros de SQL, Storage, dados fiscais ou caminhos internos.
-        if (error instanceof ErroConsulta && error.statusCode === 400)
-          return responder(res, 400, { status: "invalid_request" });
+        if (error instanceof ErroCobranca)
+          return responder(res, error.statusCode, { status: error.message });
+        if (error instanceof ErroConsulta || error instanceof ErroValidacaoFiscal ||
+            error instanceof ErroSincronizacaoOs || error instanceof ErroConciliacao)
+          return responder(res, error.statusCode, { status: error.status });
         return responder(res, 503, { status: "fiscal_unavailable" });
       }
     }

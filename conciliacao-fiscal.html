@@ -1,1 +1,78 @@
-<!DOCTYPE html><html lang="pt-BR" class="auth-checking"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conciliação fiscal | Salvateck</title><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/financeiro.css"><link rel="stylesheet" href="css/historico-legado.css"></head><body data-allowed-roles="admin" data-page="conciliacao-fiscal"><main class="finance-shell"><header class="finance-header"><a class="header-button" href="notas-fiscais.html" aria-label="Voltar">‹</a><div class="finance-header__content"><p>Faturamento</p><h1>Conciliação fiscal</h1></div></header><section class="legado-panel"><h2 id="nota">Nota fiscal</h2><p>Consulta preliminar. Confirmação e gravação indisponíveis.</p><p id="mensagem" role="status"></p><h3>OSs candidatas</h3><div id="candidatas"></div><h3>Vínculos registrados</h3><div id="vinculos"></div></section></main><script type="module" src="js/conciliacao-fiscal.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="pt-BR" class="auth-checking">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0D3861">
+  <title>Conciliação fiscal | Salvateck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/notas-fiscais.css?v=1.0.3">
+  <link rel="stylesheet" href="css/conciliacao-fiscal.css?v=1.0.0">
+</head>
+<body data-page="conciliacao-fiscal" data-profile="admin" data-allowed-roles="admin">
+  <main class="fiscal-shell">
+    <header class="fiscal-header">
+      <a href="notas-fiscais.html" class="fiscal-header__back header-button" aria-label="Voltar para as notas fiscais">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+      </a>
+      <div class="fiscal-header__copy">
+        <p class="fiscal-header__eyebrow">Sistema de Gestão</p>
+        <h1>Conciliação de OS</h1>
+      </div>
+      <a class="fiscal-header__logo order-header__logo" href="principal.html?perfil=admin" aria-label="Voltar ao painel Salvateck">
+        <img src="assets/logo.salvateck.png" alt="Salvateck">
+      </a>
+    </header>
+
+    <section class="fiscal-intro order-intro" aria-labelledby="intro-title">
+      <div>
+        <span class="fiscal-intro__badge">Nota fiscal e ordem de serviço</span>
+        <h2 id="intro-title">Revise os vínculos</h2>
+        <p>Atualize as OS concluídas do novo ciclo e confirme manualmente a correspondência com esta nota.</p>
+      </div>
+    </section>
+
+    <div class="fiscal-message" id="mensagem" role="status" aria-live="polite">Carregando conciliação…</div>
+
+    <section class="fiscal-list form-card conciliacao-card" aria-labelledby="nota">
+      <div class="fiscal-list__heading">
+        <div>
+          <p class="fiscal-eyebrow">Documento de origem</p>
+          <h2 id="nota">Nota fiscal</h2>
+          <p id="estado-nota"></p>
+        </div>
+        <button type="button" class="fiscal-refresh conciliacao-sync" id="sincronizar">
+          Atualizar OSs
+        </button>
+      </div>
+      <p class="conciliacao-help">A sincronização envia apenas os IDs das OSs para a API. O servidor relê os dados no Firestore e ignora registros históricos ou incompletos.</p>
+    </section>
+
+    <section class="fiscal-list form-card conciliacao-card" aria-labelledby="candidatas-titulo">
+      <div class="fiscal-list__heading">
+        <div>
+          <p class="fiscal-eyebrow">Conferência</p>
+          <h2 id="candidatas-titulo">OSs compatíveis</h2>
+          <p>Vínculos sugeridos ficam em revisão até a confirmação do administrador.</p>
+        </div>
+      </div>
+      <div id="candidatas" class="conciliacao-list"></div>
+    </section>
+
+    <section class="fiscal-list form-card conciliacao-card" aria-labelledby="vinculos-titulo">
+      <div class="fiscal-list__heading">
+        <div>
+          <p class="fiscal-eyebrow">Histórico desta nota</p>
+          <h2 id="vinculos-titulo">Vínculos registrados</h2>
+          <p>Confirmações e rejeições permanecem registradas para auditoria.</p>
+        </div>
+      </div>
+      <div id="vinculos" class="conciliacao-list"></div>
+    </section>
+  </main>
+  <script type="module" src="js/conciliacao-fiscal.js?v=1.0.0"></script>
+</body>
+</html>

@@ -52,6 +52,7 @@ const CAMPOS = `n.id::text AS id, n.ambiente, n.numero, n.status, n.emitida_em A
   n.valor_bruto_centavos::text AS "valorBrutoCentavos",
   n.valor_liquido_centavos::text AS "valorLiquidoCentavos",
   n.retencoes_centavos::text AS "retencoesCentavos",
+  n.validada_em AS "validadaEm", n.motivo_validacao AS "motivoValidacao",
   n.cliente_firebase_id AS "clienteId", n.condominio_firebase_id AS "condominioId",
   EXISTS (SELECT 1 FROM fiscal.conflitos_importacao c WHERE c.nota_fiscal_id=n.id) AS "possuiConflito",
   COALESCE((SELECT jsonb_agg(jsonb_build_object('formato',d.formato,'tamanhoBytes',d.tamanho_bytes)
@@ -121,17 +122,23 @@ function criarConsultasFiscais({ pool, contexto, obterStorage }) {
     const { rows } = await pool.query(
       `SELECT o.os_firebase_id AS "osId", o.codigo_os AS "codigo", o.valor_centavos::text AS "valorCentavos",
         (o.valor_centavos - COALESCE((SELECT sum(a.valor_centavos) FROM fiscal.nota_os_alocacoes a
-          WHERE a.ambiente=o.ambiente AND a.os_firebase_id=o.os_firebase_id AND a.status='confirmada'),0))::text AS "saldoCentavos"
+          WHERE a.ambiente=o.ambiente AND a.os_firebase_id=o.os_firebase_id AND a.status IN ('sugerida','confirmada')),0))::text AS "saldoCentavos"
         FROM fiscal.os_faturaveis o JOIN fiscal.notas_fiscais n ON n.ambiente=o.ambiente AND n.prestador_documento=o.prestador_documento AND n.tomador_documento=o.tomador_documento
         WHERE n.ambiente=$1 AND n.prestador_documento=$2 AND n.id=$3 AND n.status='valida'
+        AND o.elegivel=true
         AND NOT EXISTS (SELECT 1 FROM fiscal.conflitos_importacao c WHERE c.nota_fiscal_id=n.id)
+        AND NOT EXISTS (SELECT 1 FROM fiscal.nota_os_alocacoes a WHERE a.ambiente=o.ambiente
+          AND a.nota_fiscal_id=n.id AND a.os_firebase_id=o.os_firebase_id
+          AND a.status IN ('sugerida','confirmada'))
         ORDER BY o.codigo_os,o.os_firebase_id LIMIT 101`, [...escopo,id]);
     const vinculos = await pool.query(
-      `SELECT a.id::text AS id, o.codigo_os AS codigo, a.valor_centavos::text AS "valorCentavos", a.status
+      `SELECT a.id::text AS id, o.codigo_os AS codigo, a.valor_centavos::text AS "valorCentavos", a.status,
+        a.criado_em AS "criadoEm", a.confirmado_em AS "confirmadoEm", a.motivo_confirmacao AS "motivoConfirmacao",
+        a.rejeitada_em AS "rejeitadaEm", a.motivo_rejeicao AS "motivoRejeicao"
         FROM fiscal.nota_os_alocacoes a JOIN fiscal.notas_fiscais n ON n.id=a.nota_fiscal_id AND n.ambiente=a.ambiente
         JOIN fiscal.os_faturaveis o ON o.ambiente=a.ambiente AND o.os_firebase_id=a.os_firebase_id
         WHERE n.ambiente=$1 AND n.prestador_documento=$2 AND n.id=$3 ORDER BY a.id DESC LIMIT 101`, [...escopo,id]);
-    return { nota, candidatas:rows.slice(0,100), vinculos:vinculos.rows.slice(0,100), listaLimitada:rows.length>100||vinculos.rows.length>100, confirmacaoDisponivel:false };
+    return { nota, candidatas:rows.slice(0,100), vinculos:vinculos.rows.slice(0,100), listaLimitada:rows.length>100||vinculos.rows.length>100, confirmacaoDisponivel:nota.status==="valida"&&!nota.possuiConflito };
   }
   return { listar, detalhar, baixar, conciliacao };
 }

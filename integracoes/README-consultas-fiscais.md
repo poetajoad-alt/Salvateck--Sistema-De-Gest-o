@@ -1,7 +1,7 @@
-# API administrativa de consulta e download fiscal
+# API administrativa fiscal e conciliação de OS
 
-Incremento somente de leitura, sem emissão, alteração fiscal, cobrança ou
-deploy. Usa Firebase Auth (token verificado e revogação consultada) e perfil
+Consulta e revisão administrativa de documentos fiscais, sem emissão fiscal,
+emissão bancária ou deploy. Usa Firebase Auth (token verificado e revogação consultada) e perfil
 Firestore ativo com role admin. O cliente nunca fornece bucket, caminho, CNPJ
 do prestador ou ambiente; a API usa FISCAL_AMBIENTE e FISCAL_PRESTADOR_DOCUMENTO
 do servidor, já configurados no override fiscal local. Sem configuração
@@ -50,6 +50,36 @@ Não habilitar CORS amplo. Não publicar em produção sem rever IAM mínimo,
 credenciais, isolamento, TLS/proxy, auditoria de acesso, limites de requisições
 e retenção; não incluir documentos ou tokens em logs. O Storage continua
 privado; a API não concede acessos diretos aos clientes.
+
+## Revisão fiscal e conciliação de OS
+
+As operações abaixo também exigem administrador ativo. Os motivos informados
+ficam limitados a 8–500 caracteres e são gravados junto do UID autenticado e do
+horário no PostgreSQL.
+
+- POST /fiscal/notas/1/validar — { "motivo": "XML, tomador, ambiente e valores conferidos." }.
+  Só libera nota pendente com XML arquivado, dados essenciais válidos e sem
+  conflito de importação. A validação é manual; não verifica autenticidade nem
+  tributos.
+- POST /fiscal/ordens/sincronizar — { "ids": ["id-firestore"] }, até 100 IDs
+  únicos por chamada. O servidor relê cada documento na coleção ordens do Firestore.
+  Apenas registros versaoFluxo igual a 2 e status concluída, com valor e
+  documento do tomador válidos, ficam elegíveis. Registros antigos ou
+  incompletos não são promovidos.
+- GET /fiscal/notas/1/conciliacao — retorna candidatos compatíveis e histórico
+  de vínculos no escopo de ambiente e prestador.
+- POST /fiscal/notas/1/conciliacao/alocacoes — { "osId": "id-firestore", "valorCentavos": "37000" }.
+  Cria uma sugestão manual e registra o UID de quem criou.
+- POST /fiscal/alocacoes/9/confirmar — { "motivo": "Nota, tomador e valor conferidos." }.
+  Relê a OS no Firestore e confere revisão, identidade e saldos antes de
+  confirmar.
+- POST /fiscal/alocacoes/9/rejeitar — { "motivo": "A OS não corresponde ao serviço da nota." }.
+  Registra responsável, horário e motivo da rejeição.
+
+A migração 011 acrescenta campos de auditoria e bloqueia OSs existentes até
+que sejam relidas. Vínculos confirmados ficam registrados nesta conciliação;
+este fluxo não cria nem altera lançamentos no Financeiro ou indicadores do
+Dashboard.
 
 
 ## Tela administrativa de notas fiscais

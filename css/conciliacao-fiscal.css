@@ -1,0 +1,34 @@
+.conciliacao-card{display:grid;gap:14px}
+.conciliacao-card .fiscal-list__heading{align-items:center;gap:14px;margin:0}
+.conciliacao-card .fiscal-list__heading h2{color:#0d3861}
+.conciliacao-card .fiscal-eyebrow{margin:0 0 5px}
+.conciliacao-card .fiscal-list__heading p:not(.fiscal-eyebrow){margin:6px 0 0;color:#6e7881;line-height:1.5}
+.conciliacao-help{margin:0;padding:13px 15px;color:#4f5d68;background:#f0f4f6;border-left:4px solid #dd9a17;border-radius:10px;font-size:.82rem;line-height:1.55}
+.conciliacao-sync{position:static;min-height:44px;padding:0 16px;font-size:.82rem}
+.conciliacao-list{display:grid;gap:12px}
+.conciliacao-item{display:grid;gap:12px;padding:16px;color:#35424d;background:#fff;border:1px solid rgba(13,56,97,.12);border-radius:15px}
+.conciliacao-item h3{margin:0;color:#173a5b;font-size:.98rem}
+.conciliacao-item p{margin:0;color:#69747e;font-size:.83rem;line-height:1.5}
+.conciliacao-item__top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.conciliacao-item__status{display:inline-flex;align-items:center;min-height:27px;padding:4px 9px;color:#795b10;background:#fff2cf;border-radius:999px;font-size:.7rem;font-weight:800}
+.conciliacao-item__status[data-status="confirmada"]{color:#246341;background:#e6f5eb}
+.conciliacao-item__status[data-status="rejeitada"]{color:#704d0b;background:#f3edf0}
+.conciliacao-form{display:grid;gap:10px}
+.conciliacao-form label{display:grid;gap:6px;color:#3d4852;font-size:.76rem;font-weight:800}
+.conciliacao-form input,.conciliacao-form textarea{width:100%;min-height:46px;padding:11px 13px;color:#2b2f33;background:#fff;border:1px solid #d5dde3;border-radius:11px;font:500 .88rem Montserrat,sans-serif}
+.conciliacao-form textarea{min-height:86px;resize:vertical}
+.conciliacao-form input:focus,.conciliacao-form textarea:focus{outline:3px solid rgba(221,154,23,.2);border-color:#dd9a17}
+.conciliacao-form__actions{display:flex;flex-wrap:wrap;gap:9px}
+.conciliacao-form__actions button{min-height:42px;padding:0 14px;border:0;border-radius:10px;font:700 .78rem Montserrat,sans-serif;cursor:pointer}
+.conciliacao-primary{color:#fff;background:#0d3861}
+.conciliacao-secondary{color:#71530c;background:#fff2cf}
+.conciliacao-form button:disabled,.conciliacao-sync:disabled{opacity:.55;cursor:wait}
+@media(max-width:600px){
+  .conciliacao-card{padding:20px}
+  .conciliacao-card .fiscal-list__heading{align-items:stretch;flex-direction:column}
+  .conciliacao-sync{width:100%}
+  .conciliacao-item{padding:14px}
+  .conciliacao-item__top{flex-direction:column}
+  .conciliacao-form__actions{display:grid;grid-template-columns:1fr 1fr}
+  .conciliacao-form__actions button{padding:0 10px}
+}

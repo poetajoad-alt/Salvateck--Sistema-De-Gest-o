@@ -40,7 +40,7 @@ function criarAutorizador({ verificarToken, buscarPerfil }) {
 
 // Lazy require: ambiente local sem ADC continua funcional, mas nenhuma rota
 // protegida autoriza usuários até configuração explícita.
-function configurarFirebase(env = process.env) {
+function configurarFirebaseServicos(env = process.env) {
   const habilitado = env.FIREBASE_AUTH_ENABLED ?? "false";
   if (habilitado === "false") return null;
   if (habilitado !== "true") throw new Error("FIREBASE_AUTH_ENABLED inválido");
@@ -48,21 +48,26 @@ function configurarFirebase(env = process.env) {
     throw new Error("Projeto Firebase não autorizado");
   if (env.FIREBASE_AUTH_EMULATOR_HOST || env.FIRESTORE_EMULATOR_HOST)
     throw new Error("Emuladores não permitidos neste modo");
-  const { initializeApp, applicationDefault } = require("firebase-admin/app");
+  const { initializeApp, getApps, applicationDefault } = require("firebase-admin/app");
   const { getAuth } = require("firebase-admin/auth");
   const { getFirestore } = require("firebase-admin/firestore");
-  const app = initializeApp({
+  const nomeApp = "salvateck-integracoes";
+  const app = getApps().find(item => item.name === nomeApp) || initializeApp({
     projectId: env.FIREBASE_PROJECT_ID,
     credential: applicationDefault(),
-  }, "salvateck-integracoes");
+  }, nomeApp);
   const auth = getAuth(app);
   const db = getFirestore(app);
-  return criarAutorizador({
+  const autorizarAdministrador = criarAutorizador({
     verificarToken: token => auth.verifyIdToken(token, true),
     buscarPerfil: async uid => {
       const doc = await db.collection("usuarios").doc(uid).get();
       return doc.exists ? doc.data() : null;
     },
   });
+  return { autorizarAdministrador, firestore: db };
 }
-module.exports = { criarAutorizador, configurarFirebase };
+function configurarFirebase(env = process.env) {
+  return configurarFirebaseServicos(env)?.autorizarAdministrador ?? null;
+}
+module.exports = { criarAutorizador, configurarFirebase, configurarFirebaseServicos };

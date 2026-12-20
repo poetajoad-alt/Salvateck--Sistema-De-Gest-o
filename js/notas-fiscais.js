@@ -26,8 +26,13 @@ function date(value) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? "—" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(parsed);
 }
+function dateTime(value) {
+  if (!value) return "";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(parsed);
+}
 function statusLabel(value) {
-  return ({ pendente_validacao: "Pendente de validação", valida: "Válida", cancelada: "Cancelada", substituida: "Substituída" })[value] || "Status indisponível";
+  return ({ pendente_validacao: "Pendente de validação", valida: "Conferida manualmente", cancelada: "Cancelada", substituida: "Substituída" })[value] || "Status indisponível";
 }
 function feedback(message = "", isError = false) {
   els.message.textContent = message;
@@ -48,6 +53,7 @@ async function api(path, options = {}) {
     try { status = (await response.json()).status || ""; } catch { /* resposta binária/sem corpo */ }
     if (response.status === 401 || response.status === 403) throw new Error("A sessão não tem permissão para consultar documentos fiscais.");
     if (response.status === 404) throw new Error("Nota ou documento não encontrado.");
+    if (response.status === 409 && status === "nota_inelegivel_para_validacao") throw new Error("A nota ainda tem pendências, conflito ou falta de XML arquivado. Revise os dados antes de validar.");
     if (status === "fiscal_unavailable") throw new Error("O serviço fiscal está indisponível. Tente novamente em alguns instantes.");
     throw new Error("Não foi possível concluir a consulta. Tente novamente.");
   }
@@ -125,6 +131,14 @@ function showDetail(note) {
     return `<article class="fiscal-document"><div class="fiscal-document__meta"><strong>Arquivo ${format.toUpperCase()}</strong><span>${escapeHtml(sizeLabel)} · armazenado em área privada</span></div><button type="button" class="fiscal-download" data-format="${format}" data-note-id="${escapeHtml(note.id)}">Baixar ${format.toUpperCase()}</button></article>`;
   }).join("");
   const warning = note.possuiConflito ? '<p class="fiscal-detail-warning">Há um conflito de importação associado a esta nota. Confira os dados antes de usar o documento.</p>' : "";
+  const possuiXml = docs.some(item => item.formato === "xml");
+  const validationHtml = note.status === "pendente_validacao"
+    ? (note.possuiConflito || !possuiXml
+      ? '<section class="fiscal-validation"><h3>Validação manual</h3><p class="fiscal-detail-warning">Resolva o conflito e arquive o XML antes de marcar a nota como conferida.</p></section>'
+      : '<section class="fiscal-validation"><h3>Validação manual</h3><p>Confira o XML, o tomador, o prestador, o ambiente e os valores. A ação registra a sua revisão e libera a nota para conciliação.</p><form data-validate-note><label class="fiscal-filter"><span>O que foi conferido?</span><textarea name="motivo" minlength="8" maxlength="500" required placeholder="Descreva a conferência realizada"></textarea></label><button class="fiscal-download" type="submit">Marcar nota como conferida</button></form></section>')
+    : (note.status === "valida" && note.motivoValidacao
+      ? '<section class="fiscal-validation"><h3>Validação registrada</h3><p>' + escapeHtml(note.motivoValidacao) + '</p>' + (note.validadaEm ? '<p class="fiscal-validation__time">Registrada em ' + escapeHtml(dateTime(note.validadaEm)) + '.</p>' : "") + '</section>'
+      : "");
   els.detail.innerHTML = `${warning}<div class="fiscal-detail-grid">
     ${field("Número da nota", note.numero)}${field("Status", statusLabel(note.status))}
     ${field("Emitida em", date(note.emitidaEm))}${field("Ambiente", note.ambiente === "producao" ? "Produção" : "Homologação")}
@@ -132,12 +146,13 @@ function showDetail(note) {
     ${field("Prestador", note.prestadorDocumento)}${field("Valor bruto", cents(note.valorBrutoCentavos))}
     ${field("Valor líquido", cents(note.valorLiquidoCentavos))}${field("Retenções", cents(note.retencoesCentavos))}
     ${field("Chave de acesso", note.chaveAcesso, true)}${field("Descrição do serviço", note.descricaoServico, true)}
-  </div><section class="fiscal-documents"><h3>Documentos disponíveis</h3>${docHtml || '<p class="fiscal-detail-warning">Esta nota ainda não possui XML ou PDF arquivado.</p>'}</section><a class="fiscal-download" style="display:flex;align-items:center;justify-content:center;margin-top:16px;text-decoration:none;min-height:44px" href="cobrancas.html?nota=${encodeURIComponent(note.id)}">Configurar cobrança</a><a class="fiscal-download" style="display:block;margin-top:12px" href="conciliacao-fiscal.html?nota=${encodeURIComponent(note.id)}">Consultar conciliação de OSs</a>`;
+  </div>${validationHtml}<section class="fiscal-documents"><h3>Documentos disponíveis</h3>${docHtml || '<p class="fiscal-detail-warning">Esta nota ainda não possui XML ou PDF arquivado.</p>'}</section><a class="fiscal-download fiscal-detail-action" href="cobrancas.html?nota=${encodeURIComponent(note.id)}">Configurar cobrança</a><a class="fiscal-download fiscal-detail-action" href="conciliacao-fiscal.html?nota=${encodeURIComponent(note.id)}">Consultar conciliação de OSs</a>`;
   els.modal.hidden = false;
   document.body.style.overflow = "hidden";
   els.modal.querySelector("[data-close-detail]")?.focus();
 }
 async function openDetail(id, button) {
+  state.detailId = id;
   els.detail.innerHTML = '<p class="fiscal-loading">Carregando dados da nota…</p>';
   els.modal.hidden = false;
   document.body.style.overflow = "hidden";
@@ -163,6 +178,26 @@ async function downloadDocument(button) {
   finally { button.disabled = false; button.textContent = originalText; }
 }
 
+async function validarNota(form) {
+  const button = form.querySelector('button[type="submit"]');
+  const motivo = form.elements.motivo.value.trim();
+  button.disabled = true;
+  try {
+    const response = await api("/fiscal/notas/" + encodeURIComponent(state.detailId) + "/validar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ motivo }),
+    });
+    const result = await response.json();
+    closeDetail();
+    await loadNotes();
+    feedback("Nota " + result.id + " marcada como conferida. A validação foi registrada.");
+  } catch (error) {
+    feedback(error.message || "Não foi possível registrar a validação.", true);
+    button.disabled = false;
+  }
+}
+
 els.refresh.addEventListener("click", () => loadNotes());
 els.status.addEventListener("change", () => loadNotes({ reset: true }));
 els.from.addEventListener("change", () => loadNotes({ reset: true }));
@@ -173,6 +208,12 @@ els.prev.addEventListener("click", () => { if (state.page > 1) { state.page--; l
 els.next.addEventListener("click", () => { if (state.hasMore) { state.page++; loadNotes(); } });
 els.rows.addEventListener("click", event => { const button = event.target.closest("[data-note-id]"); if (button) openDetail(button.dataset.noteId, button); });
 els.detail.addEventListener("click", event => { const button = event.target.closest("[data-format]"); if (button) downloadDocument(button); });
+els.detail.addEventListener("submit", event => {
+  const form = event.target.closest("[data-validate-note]");
+  if (!form) return;
+  event.preventDefault();
+  validarNota(form);
+});
 els.modal.addEventListener("click", event => { if (event.target.closest("[data-close-detail]")) closeDetail(); });
 document.addEventListener("keydown", event => { if (event.key === "Escape" && !els.modal.hidden) closeDetail(); });
 

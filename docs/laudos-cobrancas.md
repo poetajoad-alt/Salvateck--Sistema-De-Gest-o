@@ -30,7 +30,7 @@ Prioridade atual: Central de Cobranças (NFS-e e Sicoob) como primeira entrega; 
 7. Conciliação: autenticar webhooks, persistir evento antes de responder sucesso, deduplicar IDs, consultar cobrança na API, validar vínculo, valor e moeda. Tratar eventos repetidos, atrasados, compensação, estornos, cancelamentos e recuperação periódica. Registrar valor original, juros, tarifa, bruto e líquido separadamente. Baixas manuais com motivo e auditoria, sem duplicidade posterior.
 8. Financeiro/Dashboard e homologação: mapear cada parcela a um único lançamento, resolver previamente vínculos com receitas existentes e impedir edição direta de registros gerados pelo provedor. Estado confirmado não é saldo disponível. Definir semântica de status e datas, testar caixa e inadimplência; transferência entre contas da própria empresa não é nova receita. Recibo continua respeitando as regras existentes. Publicar somente com aceite, teste de regressão e plano de rollback.
 
-## Estado da fundação
+## Registro da fundação inicial (histórico)
 
 A pasta integracoes contém domínio puro, API local de saúde, Docker Compose, migrations de eventos e schemas fiscal/cobrancas ainda vazios, com testes. Não possui workflow n8n, adaptadores externos, rotas de negócio ou autenticação Firebase no backend ainda. Nenhuma rota de negócio, configuração Firebase, regra ou interface atual foi alterada.
 
@@ -44,3 +44,22 @@ O contrato de parcelamento usa centavos inteiros, até seis parcelas e datas ISO
 ## Credenciais e ambientes
 
 Nunca versionar certificado .p12, senha, credenciais Sicoob/OpenAI, conta de serviço, documentos fiscais reais ou logs com dados pessoais. O certificado deve ser disponibilizado por canal seguro; confirmar validade e trocar se houver risco de exposição. Guardar segredos fora do checkout e fora da raiz pública da PWA. Separar ambientes, contas de teste e produção; limitar retenção de áudios e históricos n8n. Restringir a superfície publicada pela Vercel antes de adicionar código de servidor. Não fazer deploy, cobrança real ou provisionamento pago nesta etapa.
+
+## Estado atual da branch
+
+- Consulta administrativa de NFS-e: filtros, detalhe e download protegido dos XML/PDF arquivados no bucket privado.
+- Validação fiscal manual: exige XML arquivado, dados essenciais, ausência de conflito e uma justificativa do administrador; grava UID, horário e motivo. Não valida tributos automaticamente.
+- Conciliação: o administrador atualiza IDs de OSs concluídas do novo ciclo; a API relê o Firestore, calcula revisão de origem e espelha os dados elegíveis no PostgreSQL. OSs antigas não são promovidas.
+- Vínculos fiscais: sugestão, confirmação e rejeição auditadas; confirmação relê a OS e verifica identidade, revisão e saldos. A tela não cria lançamento no Financeiro.
+- Cobranças: criação, consulta, edição e cancelamento de rascunhos e telas de acompanhamento. Emissão, aprovação, baixa bancária e projeção de parcelas no Financeiro permanecem bloqueadas até o adaptador Sicoob e a conciliação bancária estarem homologados.
+- Laudos: contratos de domínio e estrutura inicial. A central de laudos, PDF, fluxo de revisão e recursos de IA ainda dependem das etapas seguintes.
+
+Financeiro continua sendo a tela de lançamentos. Dashboard continua agregando indicadores. A conciliação e o acompanhamento de cobranças mostram o fluxo fiscal e bancário sem repetir lançamentos de receita ou despesa.
+
+Executar na pasta integracoes (Node.js 22):
+~~~sh
+npm test
+npm run test:db
+~~~
+
+Nenhuma chamada real ao Sicoob, emissão fiscal, publicação de regras Firebase ou alteração em produção foi habilitada nesta etapa.

@@ -99,3 +99,14 @@
   .fiscal-pagination{justify-content:center;flex-wrap:wrap}
   .fiscal-refresh{width:44px;height:44px;min-height:44px}
 }
+
+.fiscal-validation{display:grid;gap:10px;margin:18px 0;padding:16px;background:#f4f6f7;border:1px solid rgba(13,56,97,.1);border-radius:14px}
+.fiscal-validation h3{margin:0;color:#173a5b;font-size:.95rem}
+.fiscal-validation p{margin:0;color:#65717a;font-size:.82rem;line-height:1.55}
+.fiscal-validation form{display:grid;gap:11px}
+.fiscal-validation textarea{min-height:84px;padding:11px 13px;border:1px solid #d5dde3;border-radius:11px;font:500 .86rem Montserrat,sans-serif;resize:vertical}
+.fiscal-validation .fiscal-download{justify-self:start;min-height:42px}
+.fiscal-validation__time{font-size:.76rem!important}
+.fiscal-detail-action{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:12px;text-decoration:none}
+.fiscal-detail-action:first-of-type{margin-top:16px}
+@media(max-width:600px){.fiscal-validation .fiscal-download{width:100%}}

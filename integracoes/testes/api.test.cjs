@@ -105,3 +105,41 @@ test("edição e cancelamento exigem admin e encaminham versão e responsável",
     }
   } finally {await new Promise(resolve=>server.close(resolve));}
 });
+
+test("validação e conciliação fiscal exigem admin e usam UID autenticado",async()=>{
+  const chamadas=[];
+  const server=criarApi({verificarBanco:async()=>true,
+    autorizarAdministrador:async token=>{
+      if(!token) throw Object.assign(new Error(),{statusCode:401});
+      return {uid:"admin-validado",role:token==="Bearer admin"?"admin":"cliente"};
+    },
+    consultasFiscais:{conciliacao:async()=>({})},
+    validacaoFiscal:{validar:async(id,d,uid)=>{chamadas.push(["validar",id,d,uid]);return {id,status:"valida"};}},
+    sincronizadorOs:{sincronizar:async ids=>{chamadas.push(["sincronizar",ids]);return {sincronizadas:ids.length};}},
+    conciliacaoFiscal:{
+      sugerir:async(id,d,uid)=>{chamadas.push(["sugerir",id,d,uid]);return {id:"9",status:"sugerida"};},
+      confirmar:async(id,d,uid)=>{chamadas.push(["confirmar",id,d,uid]);return {id,status:"confirmada"};},
+      rejeitar:async(id,d,uid)=>{chamadas.push(["rejeitar",id,d,uid]);return {id,status:"rejeitada"};}
+    }});
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  try {
+    const base="http://127.0.0.1:"+server.address().port;
+    const post=(path,token,body)=>fetch(base+path,{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:token}:{})},body:JSON.stringify(body)});
+    assert.equal((await post("/fiscal/notas/1/validar",null,{motivo:"Conferido manualmente."})).status,401);
+    assert.equal((await post("/fiscal/notas/1/validar","Bearer cliente",{motivo:"Conferido manualmente."})).status,403);
+    const validacao=await post("/fiscal/notas/1/validar","Bearer admin",{motivo:"Conferido manualmente."});
+    assert.equal(validacao.status,200);
+    assert.deepEqual(await validacao.json(),{id:"1",status:"valida"});
+    const sync=await post("/fiscal/ordens/sincronizar","Bearer admin",{ids:["os-1","os-2"]});
+    assert.equal(sync.status,200);
+    const sugestao=await post("/fiscal/notas/1/conciliacao/alocacoes","Bearer admin",{osId:"os-1",valorCentavos:"37000"});
+    assert.equal(sugestao.status,201);
+    assert.equal((await post("/fiscal/alocacoes/9/confirmar","Bearer admin",{motivo:"Dados da OS e nota conferidos."})).status,200);
+    assert.equal((await post("/fiscal/alocacoes/9/rejeitar","Bearer admin",{motivo:"Vínculo incompatível após revisão."})).status,200);
+    assert.equal(chamadas[0][3],"admin-validado");
+    assert.deepEqual(chamadas[1],["sincronizar",["os-1","os-2"]]);
+    assert.equal(chamadas[2][3],"admin-validado");
+    assert.equal(chamadas[3][3],"admin-validado");
+    assert.equal(chamadas[4][3],"admin-validado");
+  } finally {await new Promise(resolve=>server.close(resolve));}
+});
