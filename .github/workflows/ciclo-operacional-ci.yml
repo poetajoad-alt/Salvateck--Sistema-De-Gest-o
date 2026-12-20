@@ -4,11 +4,15 @@ on:
     paths:
       - 'js/ciclo-operacional.mjs'
       - 'tests/ciclo-operacional.test.mjs'
+      - 'js/os-a-faturar.mjs'
+      - 'tests/os-a-faturar.test.mjs'
       - '.github/workflows/ciclo-operacional-ci.yml'
   pull_request:
     paths:
       - 'js/ciclo-operacional.mjs'
       - 'tests/ciclo-operacional.test.mjs'
+      - 'js/os-a-faturar.mjs'
+      - 'tests/os-a-faturar.test.mjs'
       - '.github/workflows/ciclo-operacional-ci.yml'
 permissions:
   contents: read
@@ -22,4 +26,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/ciclo-operacional.test.mjs
+      - run: node --test tests/ciclo-operacional.test.mjs tests/os-a-faturar.test.mjs
