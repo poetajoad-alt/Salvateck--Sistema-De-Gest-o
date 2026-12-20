@@ -44,9 +44,9 @@ e justificativa; o histórico é exibido dentro da conciliação.
 A conciliação não cria nem altera lançamentos no Financeiro, não calcula
 indicadores do Dashboard e não emite cobranças. A tela de Financeiro continua
 responsável pelos lançamentos existentes; o Dashboard continua responsável
-pelos indicadores. Emissão e baixa bancária dependem de um adaptador Sicoob
-homologado. Não são gerados boletos, QR codes, códigos de barras ou baixas
-fictícias.
+pelos indicadores. A próxima integração de cobrança será o Asaas; Sicoob vem
+em seguida, depois da homologação. Nenhum dos dois adaptadores está ativo nesta
+etapa. Não são gerados boletos, QR codes, códigos de barras ou baixas fictícias.
 
 ## Verificação local
 
