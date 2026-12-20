@@ -60,7 +60,17 @@ test("regras dos recibos e regressão administrativa — emuladores", async () =
     await assertFails(deleteDoc(doc(adb,"contadores","recibos")));
     await assertSucceeds(getDoc(doc(adb,"ordens","os1")));
     await assertSucceeds(getDoc(doc(adb,"financeiro","p1")));
-    await assertSucceeds(updateDoc(doc(adb,"financeiro","p1"),{valor:200}));
+    await assertFails(updateDoc(doc(adb,"financeiro","p1"),{valor:200}));
+    for (const nome of ["ordens","vistorias","orcamentos","financeiro"]) {
+      await env.withSecurityRulesDisabled(async ctx => setDoc(doc(ctx.firestore(),nome,"legado"),{status:"rascunho"}));
+      await assertSucceeds(getDoc(doc(adb,nome,"legado")));
+      await assertFails(updateDoc(doc(adb,nome,"legado"),{versaoFluxo:2}));
+      await assertFails(deleteDoc(doc(adb,nome,"legado")));
+      await assertFails(setDoc(doc(adb,nome,"sem-versao"),{status:"rascunho"}));
+      await assertSucceeds(setDoc(doc(adb,nome,"novo"),{status:"rascunho",versaoFluxo:2}));
+      await assertFails(updateDoc(doc(adb,nome,"novo"),{versaoFluxo:1}));
+    }
+    await assertSucceeds(updateDoc(doc(adb,"financeiro","novo"),{valor:200}));
     await assertSucceeds(updateDoc(doc(adb,"contadores","ordens"),{ultimoNumero:11}));
     await assertSucceeds(setDoc(doc(adb,"regressaoTeste","r"),{ok:true}));
     await assertSucceeds(updateDoc(doc(adb,"regressaoTeste","r"),{ok:false}));
