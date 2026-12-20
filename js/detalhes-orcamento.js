@@ -3565,6 +3565,7 @@ async function convertApprovedBudgetToOrder() {
 
     if (sourceInspectionReference && sourceInspectionSnapshot) {
       const inspectionData = sourceInspectionSnapshot.data();
+      exigirNovoCiclo(inspectionData);
 
       const updatedChecklist = buildInspectionChecklistWithExecutionOrder(
         inspectionData.checklist,

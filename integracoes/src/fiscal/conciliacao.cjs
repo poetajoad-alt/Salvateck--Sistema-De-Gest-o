@@ -14,6 +14,8 @@ async function confirmarAlocacao(pool, contexto, dados) {
   const atual=(await c.query("SELECT * FROM fiscal.nota_os_alocacoes WHERE id=$1 AND ambiente=$2 FOR UPDATE",[id,ambiente])).rows[0];
   if(!atual||atual.status!=="sugerida"||atual.nota_fiscal_id!==a.nota_fiscal_id||atual.os_firebase_id!==a.os_firebase_id)throw new Error("alocacao_divergente");
   if(!n||!o||n.status!=="valida"||n.prestador_documento!==prestadorDocumento||o.prestador_documento!==prestadorDocumento||n.tomador_documento!==o.tomador_documento||o.revisao_origem!==revisaoOrigem)throw new Error("identidade_ou_revisao_divergente");
+  const conflito=await c.query("SELECT 1 FROM fiscal.conflitos_importacao WHERE nota_fiscal_id=$1 LIMIT 1",[n.id]);
+  if(conflito.rowCount)throw new Error("conflito_importacao");
   const somas=(await c.query("SELECT COALESCE(sum(valor_centavos) FILTER (WHERE nota_fiscal_id=$2),0) AS nota, COALESCE(sum(valor_centavos) FILTER (WHERE os_firebase_id=$3),0) AS os FROM fiscal.nota_os_alocacoes WHERE ambiente=$1 AND status='confirmada' AND (nota_fiscal_id=$2 OR os_firebase_id=$3)",[ambiente,n.id,o.os_firebase_id])).rows[0];
   const v=BigInt(atual.valor_centavos);
   if(BigInt(somas.nota)+v>BigInt(n.valor_bruto_centavos)||BigInt(somas.os)+v>BigInt(o.valor_centavos))throw new Error("saldo_insuficiente");

@@ -1,3 +1,4 @@
+import { pertenceAoNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -1330,7 +1331,7 @@ async function loadRequest() {
 
   currentRequest.observacoes.interna = finalInternalNote;
 
-  if (legacyPublicNote) {
+  if (legacyPublicNote && pertenceAoNovoCiclo(snapshot.data())) {
     await migrateLegacyInternalObservation(finalInternalNote);
   }
 }
