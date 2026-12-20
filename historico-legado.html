@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="auth-checking">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Histórico administrativo | Salvateck</title><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/financeiro.css"><link rel="stylesheet" href="css/historico-legado.css"></head>
+<body data-page="historico-legado" data-allowed-roles="admin">
+<main class="finance-shell">
+<header class="finance-header"><a href="principal.html?perfil=admin" class="header-button" aria-label="Voltar">‹</a><div class="finance-header__content"><p>Sistema de Gestão</p><h1>Histórico administrativo</h1></div><div class="finance-header__logo"><img src="assets/logo.salvateck.png" alt="Salvateck"></div></header>
+<section class="legado-panel"><h2>Registros anteriores</h2><p>Consulta somente leitura. Estes registros não integram o novo ciclo.</p>
+<label for="modulo">Módulo</label><select id="modulo"><option value="ordens">Ordens e solicitações</option><option value="vistorias">Vistorias</option><option value="orcamentos">Orçamentos</option><option value="financeiro">Financeiro</option><option value="recibos">Recibos</option></select>
+<label for="busca">Buscar</label><input id="busca" type="search" placeholder="Código, descrição ou status">
+<p id="resultado" role="status" aria-live="polite"></p><div id="registros"></div><button id="mais" type="button" hidden>Mostrar mais</button></section>
+</main><script type="module" src="js/historico-legado.js"></script></body></html>

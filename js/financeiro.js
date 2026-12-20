@@ -389,6 +389,7 @@ function getCategoryLabel(entry) {
 function normalizeEntry(entry, documentId = "") {
   return {
     id: documentId || entry.id || "",
+    versaoFluxo: entry.versaoFluxo,
 
     codigo: entry.codigo || "Lançamento",
 
