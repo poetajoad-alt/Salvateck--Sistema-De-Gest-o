@@ -1,6 +1,7 @@
 "use strict";
 const http = require("node:http");
 const { ErroCobranca } = require("./cobrancas/rascunhos.cjs");
+const { ErroLaudo } = require("./laudos/persistencia.cjs");
 async function lerJson(req) {
   if (!/^application\/json(?:\s*;.*)?$/i.test(req.headers["content-type"] || "")) throw new ErroCobranca(415,"invalid_content_type");
   const chunks=[]; let size=0;
@@ -23,7 +24,7 @@ function responder(res, status, corpo) {
   res.end(JSON.stringify(corpo));
 }
 
-function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFiscais = null, rascunhos = null, sincronizadorOs = null, validacaoFiscal = null, conciliacaoFiscal = null, origensPermitidas = [] }) {
+function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFiscais = null, rascunhos = null, laudos = null, sincronizadorOs = null, validacaoFiscal = null, conciliacaoFiscal = null, origensPermitidas = [] }) {
   if (typeof verificarBanco !== "function") throw new TypeError("verificarBanco obrigatório");
   if (!Array.isArray(origensPermitidas) || origensPermitidas.some(origin => {
     try {
@@ -74,10 +75,16 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
     const cancelarRascunho = req.method === "POST" && /^\/cobrancas\/rascunhos\/([^/]+)\/cancelar$/.exec(req.url);
     const listaCobrancas = req.method === "GET" && caminho === "/cobrancas";
     const rotaRascunho = listaCobrancas || consultaRascunho || editarRascunho || cancelarRascunho || (req.method === "POST" && req.url === "/cobrancas/rascunhos");
-    if (!rotaRascunho && !rotaFiscal && (req.method !== "GET" || !["/health", "/ready", "/auth/me"].includes(req.url)))
+    const listaLaudos = req.method === "GET" && caminho === "/laudos";
+    const buscaOrdemLaudo = req.method === "GET" && caminho === "/laudos/ordens";
+    const consultaLaudo = req.method === "GET" && /^\/laudos\/([1-9][0-9]{0,18})$/.exec(caminho);
+    const editaLaudo = req.method === "PATCH" && /^\/laudos\/([1-9][0-9]{0,18})$/.exec(caminho);
+    const criaLaudo = req.method === "POST" && req.url === "/laudos/rascunhos";
+    const rotaLaudo = listaLaudos || buscaOrdemLaudo || consultaLaudo || editaLaudo || criaLaudo;
+    if (!rotaRascunho && !rotaFiscal && !rotaLaudo && (req.method !== "GET" || !["/health", "/ready", "/auth/me"].includes(req.url)))
       return responder(res, 404, { status: "not_found" });
     if (req.url === "/health") return responder(res, 200, { status: "ok" });
-    if (authMe || rotaFiscal || rotaRascunho) {
+    if (authMe || rotaFiscal || rotaRascunho || rotaLaudo) {
       if (typeof autorizarAdministrador !== "function") return responder(res, 503, { status: "auth_unavailable" });
       let sessao;
       try {
@@ -100,6 +107,33 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
           return responder(res,201,await rascunhos.criar(await lerJson(req),sessao.uid));
         }
         catch(e) { return e instanceof ErroCobranca ? responder(res,e.statusCode,{status:e.message}) : responder(res,503,{status:"billing_unavailable"}); }
+      }
+      if (rotaLaudo) {
+        if (!laudos) return responder(res, 503, { status: "laudo_unavailable" });
+        try {
+          if (req.url.length > 2300) return responder(res, 400, { status: "invalid_request" });
+          if (listaLaudos) return responder(res, 200, await laudos.listar(query));
+          if (buscaOrdemLaudo) {
+            const parametros = new URLSearchParams(query);
+            if (parametros.size !== 1 || !parametros.has("referencia") || !parametros.get("referencia"))
+              return responder(res, 400, { status: "invalid_request" });
+            return responder(res, 200, { ordem: await laudos.buscarOrdem(parametros.get("referencia")) });
+          }
+          if (consultaLaudo) {
+            if (query) return responder(res, 400, { status: "invalid_request" });
+            const laudo = await laudos.consultar(consultaLaudo[1]);
+            return laudo ? responder(res, 200, laudo) : responder(res, 404, { status: "not_found" });
+          }
+          if (editaLaudo) {
+            if (query) return responder(res, 400, { status: "invalid_request" });
+            return responder(res, 200, await laudos.editar(editaLaudo[1], await lerJson(req), sessao.uid));
+          }
+          if (criaLaudo) return responder(res, 201, await laudos.criar(await lerJson(req), sessao.uid));
+        } catch (error) {
+          if (error instanceof ErroCobranca) return responder(res, error.statusCode, { status: error.message });
+          if (error instanceof ErroLaudo) return responder(res, error.statusCode, { status: error.status });
+          return responder(res, 503, { status: "laudo_unavailable" });
+        }
       }
       if (!consultasFiscais) return responder(res, 503, { status: "fiscal_unavailable" });
       try {
