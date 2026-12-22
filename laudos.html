@@ -47,27 +47,27 @@
       <div class="laudos-metrics" aria-label="Resumo dos laudos">
         <article class="laudos-metric">
           <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z"></path><path d="M15 3.5V7h3M9 11h6M9 14h6M9 17h4"></path></svg></span>
-          <span class="laudos-metric__copy"><span>Todos</span><strong>—</strong></span>
+          <span class="laudos-metric__copy"><span>Todos</span><strong id="laudos-count-total" aria-live="polite">—</strong></span>
         </article>
         <article class="laudos-metric">
           <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.5 2"></path></svg></span>
-          <span class="laudos-metric__copy"><span>Em rascunho</span><strong>—</strong></span>
+          <span class="laudos-metric__copy"><span>Em rascunho</span><strong id="laudos-count-rascunhos" aria-live="polite">—</strong></span>
         </article>
         <article class="laudos-metric">
           <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="m8.5 12 2.3 2.3 4.8-5"></path></svg></span>
-          <span class="laudos-metric__copy"><span>Em revisão</span><strong>—</strong></span>
+          <span class="laudos-metric__copy"><span>Em revisão</span><strong id="laudos-count-revisao" aria-live="polite">—</strong></span>
         </article>
         <article class="laudos-metric">
           <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z"></path><path d="M15 3.5V7h3M9 12h6M9 15h6"></path></svg></span>
-          <span class="laudos-metric__copy"><span>Emitidos</span><strong>—</strong></span>
+          <span class="laudos-metric__copy"><span>Emitidos</span><strong id="laudos-count-emitidos" aria-live="polite">—</strong></span>
         </article>
         <article class="laudos-metric">
           <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"></rect><path d="M8 5V3.5h8V5M8 10h8M8 14h5"></path></svg></span>
-          <span class="laudos-metric__copy"><span>Vinculados à OS</span><strong>—</strong></span>
+          <span class="laudos-metric__copy"><span>Vinculados à OS</span><strong id="laudos-count-os" aria-live="polite">—</strong></span>
         </article>
         <article class="laudos-metric">
           <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z"></path><path d="M15 3.5V7h3M9 11h6M9 14h6"></path></svg></span>
-          <span class="laudos-metric__copy"><span>Avulsos</span><strong>—</strong></span>
+          <span class="laudos-metric__copy"><span>Avulsos</span><strong id="laudos-count-avulsos" aria-live="polite">—</strong></span>
         </article>
       </div>
 
@@ -90,7 +90,7 @@
         <strong>Nenhum laudo por aqui ainda</strong>
         <span>Quando um laudo for criado, ele aparecerá neste histórico.</span>
       </div>
-      <p class="laudos-data-note">Os indicadores serão preenchidos quando o histórico de laudos estiver conectado.</p>
+      <p class="laudos-data-note" id="laudos-summary-status" role="status" aria-live="polite">Carregando indicadores gerais…</p>
     </section>
   </main>
 
@@ -170,6 +170,6 @@
   </dialog>
 
   <script type="module" src="js/auth-guard.js"></script>
-  <script type="module" src="js/laudos.js?v=0.1.0"></script>
+  <script type="module" src="js/laudos.js?v=0.2.0"></script>
 </body>
 </html>
