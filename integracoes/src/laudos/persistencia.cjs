@@ -1,0 +1,231 @@
+"use strict";
+
+class ErroLaudo extends Error {
+  constructor(statusCode, status) {
+    super(status);
+    this.statusCode = statusCode;
+    this.status = status;
+  }
+}
+
+const falha = (codigo, http = 400) => new ErroLaudo(http, codigo);
+const idValido = value => typeof value === "string" && /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
+const uidValido = value => typeof value === "string" && value.length >= 1 && value.length <= 128 && value.trim() === value && !/[\/\u0000-\u001f\u007f]/.test(value);
+const statusPermitidos = new Set(["rascunho", "em_processamento", "aguardando_revisao", "aprovado", "emitido", "falha", "cancelado"]);
+
+function validarEntrada(dados, permitirVersao = false) {
+  const permitidos = new Set(["origem", "osReferencia", "osFirebaseId", "sistemaAvaliado", "relato", ...(permitirVersao ? ["versao"] : [])]);
+  if (!dados || typeof dados !== "object" || Array.isArray(dados) ||
+      Object.keys(dados).some(chave => !permitidos.has(chave))) throw falha("invalid_request");
+  if (!["os", "avulso"].includes(dados.origem) ||
+      (dados.sistemaAvaliado !== undefined && (typeof dados.sistemaAvaliado !== "string" || dados.sistemaAvaliado.length > 160)) ||
+      (dados.relato !== undefined && (typeof dados.relato !== "string" || dados.relato.length > 12000))) throw falha("invalid_request");
+  const sistemaAvaliado = String(dados.sistemaAvaliado || "").trim();
+  const relato = String(dados.relato || "").trim();
+  if (dados.origem === "os") {
+    if (typeof dados.osReferencia !== "string" || dados.osReferencia !== dados.osReferencia.trim() ||
+        !dados.osReferencia || dados.osReferencia.length > 128 || /[\u0000-\u001f\u007f]/.test(dados.osReferencia) ||
+        typeof dados.osFirebaseId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(dados.osFirebaseId)) throw falha("invalid_request");
+  } else if (Object.hasOwn(dados, "osReferencia") || Object.hasOwn(dados, "osFirebaseId")) {
+    throw falha("invalid_request");
+  }
+  if (dados.origem === "avulso" && !sistemaAvaliado && !relato) throw falha("material_inicial_ausente");
+  if (permitirVersao && (!Number.isSafeInteger(dados.versao) || dados.versao < 1)) throw falha("invalid_request");
+  return {
+    origem: dados.origem,
+    osReferencia: dados.origem === "os" ? dados.osReferencia : null,
+    osFirebaseId: dados.origem === "os" ? dados.osFirebaseId : null,
+    sistemaAvaliado,
+    relato,
+    versao: dados.versao,
+  };
+}
+
+function mapearOrdem(snapshot) {
+  const data = snapshot.data() || {};
+  const servicos = Array.isArray(data.servicos)
+    ? data.servicos.map(item => typeof item === "string" ? item : item?.servico || item?.nome || "").filter(Boolean).map(String).slice(0, 30)
+    : [data.servicoPrincipal].filter(Boolean).map(String);
+  return {
+    id: snapshot.id,
+    codigo: String(data.codigo || data.numero || snapshot.id).trim().slice(0, 80),
+    titulo: String(data.titulo || data.servicoPrincipal || "Ordem de serviço").trim().slice(0, 160),
+    status: String(data.status || "").trim().slice(0, 60),
+    tipoAtendimento: String(data.tipoAtendimento || "").trim().slice(0, 60),
+    servicos,
+    clienteNome: String(data.cliente?.nome || data.clienteNome || "").trim().slice(0, 160),
+    condominioNome: String(data.condominio?.nome || data.condominioNome || "").trim().slice(0, 160),
+  };
+}
+
+function criarPersistenciaLaudos(pool, firestore = null) {
+  if (typeof pool?.connect !== "function" || typeof pool?.query !== "function") throw new TypeError("Pool PostgreSQL obrigatório");
+
+  async function buscarOrdem(referencia) {
+    if (!firestore) throw falha("firestore_unavailable", 503);
+    if (typeof referencia !== "string" || referencia !== referencia.trim() || !referencia || referencia.length > 128 || /[\u0000-\u001f\u007f]/.test(referencia)) throw falha("invalid_request");
+    let snapshots;
+    try {
+      const ordens = firestore.collection("ordens");
+      const consultas = [];
+      if (/^[A-Za-z0-9_-]{1,128}$/.test(referencia)) consultas.push(ordens.doc(referencia).get());
+      consultas.push(ordens.where("codigo", "==", referencia).limit(2).get());
+      if (/^\d{1,15}$/.test(referencia)) {
+        consultas.push(ordens.where("numero", "==", referencia).limit(2).get());
+        consultas.push(ordens.where("numero", "==", Number(referencia)).limit(2).get());
+      } else consultas.push(ordens.where("numero", "==", referencia).limit(2).get());
+      const resultados = await Promise.all(consultas);
+      const porId = new Map();
+      for (const resultado of resultados) {
+        if (resultado?.exists) porId.set(resultado.id, resultado);
+        for (const item of resultado.docs || []) porId.set(item.id, item);
+      }
+      snapshots = [...porId.values()];
+    } catch {
+      throw falha("firestore_unavailable", 503);
+    }
+    if (!snapshots.length) throw falha("os_not_found", 404);
+    if (snapshots.length > 1) throw falha("os_ambigua", 409);
+    return mapearOrdem(snapshots[0]);
+  }
+
+  async function inserirEvento(client, id, acao, uid, detalhes = {}) {
+    await client.query(
+      "INSERT INTO laudos.eventos (laudo_id,acao,responsavel_uid,detalhes) VALUES ($1,$2,$3,$4::jsonb)",
+      [id, acao, uid, JSON.stringify(detalhes)],
+    );
+  }
+
+  async function criar(dados, uid) {
+    if (!uidValido(uid)) throw falha("forbidden", 403);
+    const entrada = validarEntrada(dados);
+    let os = null;
+    if (entrada.origem === "os") {
+      os = await buscarOrdem(entrada.osReferencia);
+      if (os.id !== entrada.osFirebaseId) throw falha("os_divergente", 409);
+    }
+    const client = await pool.connect();
+    let transacao = false;
+    try {
+      await client.query("BEGIN");
+      transacao = true;
+      const { rows: [laudo] } = await client.query(
+        `INSERT INTO laudos.documentos
+          (origem,os_referencia,os_firebase_id,sistema_avaliado,relato_inicial,dados_os_snapshot,criado_por_uid)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7)
+         RETURNING id::text AS id,origem,os_referencia AS "osReferencia",os_firebase_id AS "osFirebaseId",
+           status,sistema_avaliado AS "sistemaAvaliado",relato_inicial AS relato,versao,
+           criado_em AS "criadoEm",atualizado_em AS "atualizadoEm",dados_os_snapshot AS os`,
+        [entrada.origem, entrada.osReferencia, entrada.osFirebaseId, entrada.sistemaAvaliado,
+          entrada.relato, JSON.stringify(os || {}), uid],
+      );
+      await client.query(
+        "INSERT INTO laudos.versoes (laudo_id,numero,tipo,conteudo,responsavel_uid) VALUES ($1,1,'entrada',$2::jsonb,$3)",
+        [laudo.id, JSON.stringify({ sistemaAvaliado: entrada.sistemaAvaliado, relato: entrada.relato, os: os || null }), uid],
+      );
+      await inserirEvento(client, laudo.id, "rascunho_criado", uid, { origem: entrada.origem });
+      await client.query("COMMIT");
+      transacao = false;
+      return laudo;
+    } catch (error) {
+      if (transacao) try { await client.query("ROLLBACK"); } catch { /* conexão será descartada */ }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  function filtros(query) {
+    if (typeof query !== "string" || query.length > 2048) throw falha("invalid_request");
+    const values = Object.create(null);
+    for (const [key, value] of new URLSearchParams(query)) {
+      if (!["status", "origem", "pagina", "limite"].includes(key) || Object.hasOwn(values, key) || !value) throw falha("invalid_request");
+      values[key] = value;
+    }
+    if (values.status && !statusPermitidos.has(values.status)) throw falha("invalid_request");
+    if (values.origem && !["os", "avulso"].includes(values.origem)) throw falha("invalid_request");
+    const pagina = values.pagina || "1", limite = values.limite || "25";
+    if (!/^[1-9][0-9]{0,2}$/.test(pagina) || Number(pagina) > 100 ||
+        !/^[1-9][0-9]{0,2}$/.test(limite) || Number(limite) > 100) throw falha("invalid_request");
+    return { status: values.status, origem: values.origem, pagina: Number(pagina), limite: Number(limite) };
+  }
+
+  async function listar(query = "") {
+    const f = filtros(query);
+    const params = [];
+    const condicoes = [];
+    if (f.status) { params.push(f.status); condicoes.push(`status=$${params.length}`); }
+    if (f.origem) { params.push(f.origem); condicoes.push(`origem=$${params.length}`); }
+    params.push(f.limite + 1, (f.pagina - 1) * f.limite);
+    const { rows } = await pool.query(
+      `SELECT id::text AS id,origem,os_referencia AS "osReferencia",os_firebase_id AS "osFirebaseId",
+        status,sistema_avaliado AS "sistemaAvaliado",versao,criado_em AS "criadoEm",atualizado_em AS "atualizadoEm"
+       FROM laudos.documentos ${condicoes.length ? "WHERE " + condicoes.join(" AND ") : ""}
+       ORDER BY atualizado_em DESC,id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      params,
+    );
+    return { itens: rows.slice(0, f.limite), pagina: f.pagina, limite: f.limite, temMais: rows.length > f.limite };
+  }
+
+  async function consultar(id) {
+    if (!idValido(id)) throw falha("invalid_request");
+    const { rows: [laudo] } = await pool.query(
+      `SELECT id::text AS id,origem,os_referencia AS "osReferencia",os_firebase_id AS "osFirebaseId",
+        status,sistema_avaliado AS "sistemaAvaliado",relato_inicial AS relato,dados_os_snapshot AS os,
+        sugestao_ia AS "sugestaoIa",conteudo_atual AS "conteudoAtual",informacoes_pendentes AS "informacoesPendentes",
+        versao,criado_por_uid AS "criadoPorUid",revisado_por_uid AS "revisadoPorUid",
+        aprovado_por_uid AS "aprovadoPorUid",criado_em AS "criadoEm",atualizado_em AS "atualizadoEm",
+        revisado_em AS "revisadoEm",aprovado_em AS "aprovadoEm",emitido_em AS "emitidoEm"
+       FROM laudos.documentos WHERE id=$1`, [id],
+    );
+    if (!laudo) return null;
+    const { rows: anexos } = await pool.query(
+      "SELECT id::text AS id,tipo,nome_original AS \"nomeOriginal\",mime_type AS \"mimeType\",tamanho_bytes AS \"tamanhoBytes\",criado_em AS \"criadoEm\" FROM laudos.anexos WHERE laudo_id=$1 ORDER BY id",
+      [id],
+    );
+    return { ...laudo, anexos };
+  }
+
+  async function editar(id, dados, uid) {
+    if (!idValido(id) || !uidValido(uid)) throw falha("invalid_request");
+    const entrada = validarEntrada(dados, true);
+    const client = await pool.connect();
+    let transacao = false;
+    try {
+      await client.query("BEGIN");
+      transacao = true;
+      const { rows: [atual] } = await client.query(
+        "SELECT origem,os_referencia,versao,status FROM laudos.documentos WHERE id=$1 FOR UPDATE", [id],
+      );
+      if (!atual) throw falha("not_found", 404);
+      if (atual.status !== "rascunho") throw falha("laudo_nao_editavel", 409);
+      if (Number(atual.versao) !== entrada.versao) throw falha("versao_divergente", 409);
+      if (atual.origem !== entrada.origem || (atual.origem === "os" && atual.os_referencia !== entrada.osReferencia)) throw falha("origem_imutavel", 409);
+      const novaVersao = Number(atual.versao) + 1;
+      const { rows: [laudo] } = await client.query(
+        `UPDATE laudos.documentos SET sistema_avaliado=$2,relato_inicial=$3,versao=$4,atualizado_em=now()
+         WHERE id=$1 RETURNING id::text AS id,origem,os_referencia AS "osReferencia",os_firebase_id AS "osFirebaseId",
+          status,sistema_avaliado AS "sistemaAvaliado",relato_inicial AS relato,versao,
+          criado_em AS "criadoEm",atualizado_em AS "atualizadoEm"`,
+        [id, entrada.sistemaAvaliado, entrada.relato, novaVersao],
+      );
+      await client.query(
+        "INSERT INTO laudos.versoes (laudo_id,numero,tipo,conteudo,responsavel_uid) VALUES ($1,$2,'entrada',$3::jsonb,$4)",
+        [id, novaVersao, JSON.stringify({ sistemaAvaliado: entrada.sistemaAvaliado, relato: entrada.relato }), uid],
+      );
+      await inserirEvento(client, id, "entrada_atualizada", uid, { versao: novaVersao });
+      await client.query("COMMIT");
+      transacao = false;
+      return laudo;
+    } catch (error) {
+      if (transacao) try { await client.query("ROLLBACK"); } catch { /* conexão será descartada */ }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  return { buscarOrdem, criar, listar, consultar, editar };
+}
+
+module.exports = { criarPersistenciaLaudos, ErroLaudo, validarEntrada, mapearOrdem };
