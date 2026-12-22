@@ -334,6 +334,108 @@ body[data-page="laudos"] {
   line-height: 1.45;
 }
 
+.laudos-list-status {
+  margin: 12px 0 0;
+  color: #68757d;
+  font-size: 0.73rem;
+}
+
+.laudos-records {
+  display: grid;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.laudos-record-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  background: #f8f9fa;
+  border: 1px solid #e5e9eb;
+  border-radius: 16px;
+}
+
+.laudos-record-card__copy {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.laudos-record-card__copy strong {
+  color: var(--laudos-navy);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.laudos-record-card__copy span {
+  color: #6d7880;
+  font-size: 0.66rem;
+  line-height: 1.4;
+}
+
+.laudos-record-card__status {
+  align-self: start;
+  padding: 6px 9px;
+  color: #6f561b;
+  background: #fff2cc;
+  border-radius: 999px;
+  font-size: 0.61rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.laudos-os-lookup {
+  display: flex;
+  gap: 8px;
+}
+
+.laudos-os-lookup input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.laudos-os-lookup button {
+  flex: 0 0 auto;
+  min-height: 48px;
+  padding: 0 13px;
+  color: #f1bd3c;
+  background: var(--laudos-navy);
+  border: 1px solid var(--laudos-navy);
+  border-radius: 13px;
+  font: 800 0.7rem Montserrat, sans-serif;
+  cursor: pointer;
+}
+
+.laudos-os-lookup button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.laudos-os-result {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  color: #52616a;
+  background: #f4f7f8;
+  border: 1px solid #e2e9ec;
+  border-radius: 12px;
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+.laudos-os-result strong {
+  color: var(--laudos-navy);
+  font-size: 0.74rem;
+}
+
+.laudos-os-result.is-error {
+  color: #8c4335;
+  background: #fff4ef;
+  border-color: #f0dbd3;
+}
+
 .laudos-dialog {
   box-sizing: border-box;
   width: min(680px, calc(100% - 24px));
@@ -963,6 +1065,18 @@ body[data-page="laudos"] {
 
   .laudos-source,
   .laudos-uploads {
+    grid-template-columns: 1fr;
+  }
+
+  .laudos-os-lookup {
+    flex-direction: column;
+  }
+
+  .laudos-os-lookup button {
+    width: 100%;
+  }
+
+  .laudos-record-card {
     grid-template-columns: 1fr;
   }
 
