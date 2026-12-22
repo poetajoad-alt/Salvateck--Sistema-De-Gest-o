@@ -142,16 +142,16 @@
         <div class="laudos-audio-box">
           <button class="laudos-record" id="laudos-record" type="button" aria-pressed="false" aria-describedby="laudos-record-status">
             <span class="laudos-record__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"></path></svg></span>
-            <span class="laudos-record__copy"><strong id="laudos-record-label">Segure para falar</strong><small>Solte o botão para encerrar a gravação</small></span>
+            <span class="laudos-record__copy"><strong id="laudos-record-label">Segure para falar</strong><small>Solte o botão para encerrar · áudio até 25 MB</small></span>
           </button>
-          <label class="laudos-audio-file" for="laudos-audio">Ou escolha um áudio existente</label>
-          <input class="laudos-audio-input" id="laudos-audio" type="file" accept="audio/*" />
+          <label class="laudos-audio-file" for="laudos-audio">Ou escolha um áudio existente (WEBM, MP4, MP3, OGG ou WAV)</label>
+          <input class="laudos-audio-input" id="laudos-audio" type="file" accept="audio/webm,audio/mp4,audio/mpeg,audio/ogg,audio/wav" />
           <p class="laudos-record-status" id="laudos-record-status" role="status" aria-live="polite">O áudio será enviado ao armazenamento privado junto com o rascunho.</p>
         </div>
         <label class="laudos-upload" for="laudos-photos">
           <span class="laudos-upload__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><circle cx="9" cy="10" r="1.5"></circle><path d="m5 17 4.5-4 3 2 2.5-2 4 4"></path></svg></span>
-          <span><strong>Adicionar fotos</strong><small>Imagens do local, sistema ou equipamento</small></span>
-          <input id="laudos-photos" type="file" accept="image/*" multiple />
+          <span><strong>Adicionar fotos</strong><small>JPG, PNG ou WebP · até 10 MB cada · máximo de 5 fotos</small></span>
+          <input id="laudos-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple />
         </label>
       </div>
       <div class="laudos-file-list" id="laudos-file-list" aria-live="polite"></div>
@@ -170,6 +170,6 @@
   </dialog>
 
   <script type="module" src="js/auth-guard.js"></script>
-  <script type="module" src="js/laudos.js?v=0.3.0"></script>
+  <script type="module" src="js/laudos.js?v=0.4.0"></script>
 </body>
 </html>
