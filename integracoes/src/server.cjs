@@ -9,6 +9,7 @@ const { criarValidacaoFiscal } = require("./fiscal/validar-nota.cjs");
 const { criarSincronizadorOs } = require("./fiscal/sincronizar-os.cjs");
 const { criarConciliacaoFiscal } = require("./fiscal/conciliacao.cjs");
 const { criarPersistenciaLaudos } = require("./laudos/persistencia.cjs");
+const { configurarStorageLaudos } = require("./laudos/storage-privado.cjs");
 
 const port = Number(process.env.PORT || 3015);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT inválida");
@@ -17,7 +18,9 @@ const autorizarAdministrador = firebase?.autorizarAdministrador ?? null;
 const pool = criarPool();
 pool.on("error", () => console.error("Conexão ociosa do banco interrompida"));
 const consultasFiscais = autorizarAdministrador ? configurarConsultasFiscais(pool) : null;
-const laudos = autorizarAdministrador ? criarPersistenciaLaudos(pool, firebase?.firestore ?? null) : null;
+const laudos = autorizarAdministrador
+  ? criarPersistenciaLaudos(pool, firebase?.firestore ?? null, () => configurarStorageLaudos(process.env))
+  : null;
 const rascunhos = consultasFiscais ? criarRascunhos(pool,{ambiente:process.env.FISCAL_AMBIENTE,prestadorDocumento:process.env.FISCAL_PRESTADOR_DOCUMENTO}) : null;
 const contextoFiscal = {ambiente:process.env.FISCAL_AMBIENTE,prestadorDocumento:process.env.FISCAL_PRESTADOR_DOCUMENTO};
 const sincronizadorOs = consultasFiscais && firebase?.firestore
