@@ -21,6 +21,15 @@ const records = document.querySelector("#laudos-records");
 const empty = document.querySelector("#laudos-empty");
 const listStatus = document.querySelector("#laudos-list-status");
 const statusFilter = document.querySelector("#laudos-status-filter");
+const summaryStatus = document.querySelector("#laudos-summary-status");
+const summaryFields = {
+  total: document.querySelector("#laudos-count-total"),
+  rascunhos: document.querySelector("#laudos-count-rascunhos"),
+  emRevisao: document.querySelector("#laudos-count-revisao"),
+  emitidos: document.querySelector("#laudos-count-emitidos"),
+  vinculadosOs: document.querySelector("#laudos-count-os"),
+  avulsos: document.querySelector("#laudos-count-avulsos"),
+};
 
 let photoUrls = [];
 let ordemSelecionada = null;
@@ -78,7 +87,26 @@ function dataCurta(value) {
   return Number.isNaN(date.getTime()) ? "Data indisponível" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(date);
 }
 
+async function carregarResumo() {
+  if (summaryStatus) summaryStatus.textContent = "Atualizando indicadores…";
+  try {
+    const resumo = await api("/laudos/resumo");
+    for (const [campo, elemento] of Object.entries(summaryFields)) {
+      if (!elemento) continue;
+      const valor = resumo[campo];
+      elemento.textContent = typeof valor === "string" && /^\d+$/.test(valor)
+        ? BigInt(valor).toLocaleString("pt-BR")
+        : "—";
+    }
+    if (summaryStatus) summaryStatus.textContent = "Resumo geral dos registros.";
+  } catch (error) {
+    for (const elemento of Object.values(summaryFields)) if (elemento) elemento.textContent = "—";
+    if (summaryStatus) summaryStatus.textContent = error.message || "Não foi possível carregar os indicadores.";
+  }
+}
+
 async function carregarLaudos() {
+  void carregarResumo();
   listStatus.textContent = "Carregando laudos…";
   records.replaceChildren();
   empty.hidden = true;
