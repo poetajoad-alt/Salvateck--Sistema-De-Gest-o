@@ -167,6 +167,20 @@ function criarPersistenciaLaudos(pool, firestore = null) {
     return { itens: rows.slice(0, f.limite), pagina: f.pagina, limite: f.limite, temMais: rows.length > f.limite };
   }
 
+  async function resumo() {
+    const { rows: [totais] } = await pool.query(
+      `SELECT
+        COUNT(*)::text AS total,
+        COUNT(*) FILTER (WHERE status='rascunho')::text AS rascunhos,
+        COUNT(*) FILTER (WHERE status='aguardando_revisao')::text AS "emRevisao",
+        COUNT(*) FILTER (WHERE status='emitido')::text AS emitidos,
+        COUNT(*) FILTER (WHERE origem='os')::text AS "vinculadosOs",
+        COUNT(*) FILTER (WHERE origem='avulso')::text AS avulsos
+       FROM laudos.documentos`,
+    );
+    return totais || { total: "0", rascunhos: "0", emRevisao: "0", emitidos: "0", vinculadosOs: "0", avulsos: "0" };
+  }
+
   async function consultar(id) {
     if (!idValido(id)) throw falha("invalid_request");
     const { rows: [laudo] } = await pool.query(
@@ -225,7 +239,7 @@ function criarPersistenciaLaudos(pool, firestore = null) {
     }
   }
 
-  return { buscarOrdem, criar, listar, consultar, editar };
+  return { buscarOrdem, criar, listar, resumo, consultar, editar };
 }
 
 module.exports = { criarPersistenciaLaudos, ErroLaudo, validarEntrada, mapearOrdem };
