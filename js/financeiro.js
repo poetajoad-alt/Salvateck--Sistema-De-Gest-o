@@ -1,3 +1,5 @@
+import { pertenceAoNovoCiclo } from "./ciclo-operacional.mjs";
+import { identificarNovoRegistro, exigirNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -387,6 +389,7 @@ function getCategoryLabel(entry) {
 function normalizeEntry(entry, documentId = "") {
   return {
     id: documentId || entry.id || "",
+    versaoFluxo: entry.versaoFluxo,
 
     codigo: entry.codigo || "Lançamento",
 
@@ -423,7 +426,7 @@ function normalizeEntry(entry, documentId = "") {
 async function loadEntries() {
   const snapshot = await getDocs(collection(db, "financeiro"));
 
-  entries = snapshot.docs.map((documentSnapshot) =>
+  entries = snapshot.docs.filter((d) => pertenceAoNovoCiclo(d.data())).map((documentSnapshot) =>
     normalizeEntry(documentSnapshot.data(), documentSnapshot.id),
   );
 
@@ -544,6 +547,7 @@ async function loadFinancialLinks() {
 
   if (ordersResult.status === "fulfilled") {
     orders = ordersResult.value.docs
+      .filter((d) => pertenceAoNovoCiclo(d.data()))
       .map(mapOrderDocument)
       .sort((orderA, orderB) =>
         orderA.codigo.localeCompare(orderB.codigo, "pt-BR"),
@@ -1504,6 +1508,7 @@ async function saveEntry(event) {
 
   try {
     if (existing) {
+      exigirNovoCiclo(existing);
       await updateDoc(doc(db, "financeiro", existing.id), data);
     } else {
       const documentReference = doc(collection(db, "financeiro"));
@@ -1511,7 +1516,7 @@ async function saveEntry(event) {
       const code = `FIN-${documentReference.id.slice(0, 8).toUpperCase()}`;
 
       await setDoc(documentReference, {
-        ...data,
+        ...identificarNovoRegistro(data),
 
         id: documentReference.id,
 

@@ -1,3 +1,4 @@
+import { identificarNovoRegistro, exigirNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -1208,8 +1209,8 @@ async function saveQuickOrder() {
         atualizadoEm: serverTimestamp(),
       });
 
-      transaction.set(orderReference, orderData);
-      transaction.set(financialReference, financialData);
+      transaction.set(orderReference, identificarNovoRegistro(orderData));
+      transaction.set(financialReference, identificarNovoRegistro(financialData));
 
       if (text(internalNotes.value)) {
         transaction.set(privateReference, {

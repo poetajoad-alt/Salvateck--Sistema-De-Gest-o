@@ -1,0 +1,1106 @@
+:root {
+  --laudos-gold: #e5a311;
+  --laudos-gold-light: #f8f0d8;
+  --laudos-gold-deep: #927027;
+  --laudos-navy: #0d3861;
+  --laudos-navy-deep: #07375f;
+  --laudos-hero: #214b68;
+  --laudos-ink: #203c55;
+  --laudos-muted: #6c747b;
+  --laudos-card: #f8f9fa;
+  --laudos-border: #e8ebed;
+}
+
+body[data-page="laudos"] {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--laudos-ink);
+  background: linear-gradient(180deg, #e7a512 0%, #c48d1c 23%, #0d3861 68%, #0d3861 100%);
+  font-family: Montserrat, sans-serif;
+}
+
+.laudos-shell {
+  box-sizing: border-box;
+  width: min(100%, 1060px);
+  margin: 0 auto;
+  padding: 20px clamp(16px, 4vw, 32px) 48px;
+}
+
+.laudos-header {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 0 0 20px;
+  color: #fff;
+}
+
+.laudos-back,
+.laudos-logo {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: none;
+  text-decoration: none;
+}
+
+.laudos-back {
+  width: 46px;
+  height: 46px;
+  color: #f5bd32;
+  background: var(--laudos-navy);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  box-shadow: 0 7px 18px rgba(4, 33, 57, 0.2);
+}
+
+.laudos-back svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.laudos-header__copy {
+  min-width: 0;
+}
+
+.laudos-header__copy p {
+  margin: 0 0 4px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+}
+
+.laudos-header__copy h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.08rem, 4.5vw, 1.5rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.laudos-logo {
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  padding: 6px;
+  background: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.78);
+  border-radius: 50%;
+  box-shadow: 0 6px 16px rgba(4, 33, 57, 0.16);
+}
+
+.laudos-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.laudos-hero {
+  margin-top: 8px;
+  padding: clamp(22px, 5vw, 30px);
+  color: #fff;
+  background: var(--laudos-hero);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 28px;
+  box-shadow: 0 12px 28px rgba(5, 34, 58, 0.16);
+}
+
+.laudos-kicker {
+  margin: 0 0 7px;
+  color: #edc767;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+
+.laudos-hero h2 {
+  margin: 0 0 9px;
+  color: #fff;
+  font-size: clamp(1.45rem, 6vw, 2rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+
+.laudos-hero > p:last-child {
+  max-width: 660px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.laudos-new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 50px;
+  margin: 16px 0;
+  padding: 10px 18px;
+  color: #edb83b;
+  background: var(--laudos-navy-deep);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  box-shadow: 0 8px 18px rgba(2, 31, 54, 0.16);
+  font: 800 0.9rem Montserrat, sans-serif;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.laudos-new:hover {
+  background: #124b78;
+  transform: translateY(-1px);
+}
+
+.laudos-new span {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.laudos-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: clamp(20px, 5vw, 28px);
+  color: var(--laudos-ink);
+  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 27px;
+  box-shadow: 0 12px 30px rgba(4, 33, 57, 0.13);
+}
+
+.laudos-panel__heading h2 {
+  margin: 0 0 7px;
+  color: var(--laudos-navy);
+  font-size: clamp(1.18rem, 4.5vw, 1.45rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.laudos-kicker--dark {
+  margin-bottom: 6px;
+  color: var(--laudos-gold-deep);
+}
+
+.laudos-panel__heading > p:last-child {
+  max-width: 620px;
+  margin: 0;
+  color: #747b80;
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+.laudos-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.laudos-metric {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 10px 11px;
+  background: linear-gradient(145deg, #fff, #f7f8f8);
+  border: 1px solid #e7e9e9;
+  border-radius: 20px;
+  box-shadow: 0 6px 16px rgba(30, 52, 69, 0.07);
+}
+
+.laudos-metric__icon,
+.laudos-empty__icon,
+.laudos-source__icon,
+.laudos-upload__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: var(--laudos-navy);
+  background: var(--laudos-gold-light);
+  border-radius: 50%;
+}
+
+.laudos-metric__icon {
+  width: 40px;
+  height: 40px;
+}
+
+.laudos-metric__icon svg,
+.laudos-empty__icon svg,
+.laudos-source__icon svg,
+.laudos-upload__icon svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.laudos-metric__copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.laudos-metric__copy span {
+  color: #5e676e;
+  font-size: 0.69rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.laudos-metric__copy strong {
+  color: var(--laudos-navy);
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.laudos-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.laudos-list-heading h3 {
+  margin: 0;
+  color: var(--laudos-navy);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.laudos-filter select {
+  min-height: 42px;
+  max-width: 100%;
+  padding: 0 12px;
+  color: #42515d;
+  background: #fff;
+  border: 1px solid #dfe4e7;
+  border-radius: 13px;
+  font: 600 0.73rem Montserrat, sans-serif;
+}
+
+.laudos-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 25px 16px;
+  text-align: center;
+  background: #f8f9fa;
+  border: 1px dashed #dce2e5;
+  border-radius: 19px;
+}
+
+.laudos-empty__icon {
+  width: 48px;
+  height: 48px;
+}
+
+.laudos-empty strong {
+  color: var(--laudos-navy);
+  font-size: 0.86rem;
+}
+
+.laudos-empty > span:last-child {
+  max-width: 360px;
+  color: var(--laudos-muted);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.laudos-data-note {
+  margin: 10px 0 0;
+  color: #848b90;
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+.laudos-list-status {
+  margin: 12px 0 0;
+  color: #68757d;
+  font-size: 0.73rem;
+}
+
+.laudos-records {
+  display: grid;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.laudos-record-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  background: #f8f9fa;
+  border: 1px solid #e5e9eb;
+  border-radius: 16px;
+}
+
+.laudos-record-card__copy {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.laudos-record-card__copy strong {
+  color: var(--laudos-navy);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.laudos-record-card__copy span {
+  color: #6d7880;
+  font-size: 0.66rem;
+  line-height: 1.4;
+}
+
+.laudos-record-card__status {
+  align-self: start;
+  padding: 6px 9px;
+  color: #6f561b;
+  background: #fff2cc;
+  border-radius: 999px;
+  font-size: 0.61rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.laudos-os-lookup {
+  display: flex;
+  gap: 8px;
+}
+
+.laudos-os-lookup input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.laudos-os-lookup button {
+  flex: 0 0 auto;
+  min-height: 48px;
+  padding: 0 13px;
+  color: #f1bd3c;
+  background: var(--laudos-navy);
+  border: 1px solid var(--laudos-navy);
+  border-radius: 13px;
+  font: 800 0.7rem Montserrat, sans-serif;
+  cursor: pointer;
+}
+
+.laudos-os-lookup button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.laudos-os-result {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  color: #52616a;
+  background: #f4f7f8;
+  border: 1px solid #e2e9ec;
+  border-radius: 12px;
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+.laudos-os-result strong {
+  color: var(--laudos-navy);
+  font-size: 0.74rem;
+}
+
+.laudos-os-result.is-error {
+  color: #8c4335;
+  background: #fff4ef;
+  border-color: #f0dbd3;
+}
+
+.laudos-dialog {
+  box-sizing: border-box;
+  width: min(680px, calc(100% - 24px));
+  max-width: 680px;
+  max-height: min(92vh, 900px);
+  padding: 0;
+  color: var(--laudos-ink);
+  background: #fff;
+  border: 0;
+  border-radius: 24px;
+  box-shadow: 0 24px 70px rgba(3, 24, 42, 0.3);
+}
+
+.laudos-dialog::backdrop {
+  background: rgba(4, 25, 43, 0.64);
+  backdrop-filter: blur(3px);
+}
+
+.laudos-form {
+  display: grid;
+  gap: 16px;
+  padding: clamp(18px, 5vw, 28px);
+}
+
+.laudos-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.laudos-dialog__header h2 {
+  margin: 0;
+  color: var(--laudos-navy);
+  font-size: clamp(1.18rem, 4vw, 1.45rem);
+  font-weight: 800;
+}
+
+.laudos-dialog__close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0 0 3px;
+  color: var(--laudos-navy);
+  background: #f1f4f5;
+  border: 1px solid #e3e8ea;
+  border-radius: 50%;
+  font: 500 1.7rem/1 Montserrat, sans-serif;
+  cursor: pointer;
+}
+
+.laudos-source {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.laudos-source legend {
+  margin-bottom: 9px;
+  color: #46545e;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.laudos-source__option {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 90px;
+  padding: 11px;
+  background: #f8f9fa;
+  border: 1px solid #e2e7e9;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.laudos-source__option.is-selected {
+  background: #fffaf0;
+  border-color: #d9a12e;
+  box-shadow: 0 0 0 2px rgba(221, 154, 23, 0.1);
+}
+
+.laudos-source__option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.laudos-source__option:focus-within {
+  outline: 3px solid rgba(13, 56, 97, 0.22);
+  outline-offset: 2px;
+}
+
+.laudos-source__icon {
+  width: 40px;
+  height: 40px;
+}
+
+.laudos-source__option > span:last-child {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.laudos-source__option strong {
+  color: var(--laudos-navy);
+  font-size: 0.76rem;
+  line-height: 1.3;
+}
+
+.laudos-source__option small {
+  color: var(--laudos-muted);
+  font-size: 0.64rem;
+  line-height: 1.4;
+}
+
+.laudos-field {
+  display: grid;
+  gap: 7px;
+}
+
+.laudos-field label {
+  color: #45535d;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.laudos-field input,
+.laudos-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  color: #35434d;
+  background: #fff;
+  border: 1px solid #d8dfe3;
+  border-radius: 13px;
+  font: 500 0.82rem/1.5 Montserrat, sans-serif;
+}
+
+.laudos-field textarea {
+  min-height: 122px;
+  resize: vertical;
+}
+
+.laudos-field input:focus,
+.laudos-field textarea:focus,
+.laudos-filter select:focus {
+  outline: 3px solid rgba(221, 154, 23, 0.18);
+  border-color: #ce941b;
+}
+
+.laudos-field > small {
+  color: #79838a;
+  font-size: 0.67rem;
+  line-height: 1.45;
+}
+
+.laudos-uploads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.laudos-audio-box {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  background: #fffaf0;
+  border: 1px solid #e7d49f;
+  border-radius: 15px;
+}
+
+.laudos-record {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  padding: 5px;
+  color: var(--laudos-navy);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 11px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.laudos-record:focus-visible {
+  outline: 3px solid rgba(13, 56, 97, 0.28);
+  outline-offset: 2px;
+}
+
+.laudos-record__icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  color: var(--laudos-navy);
+  background: var(--laudos-gold-light);
+  border-radius: 50%;
+  transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.laudos-record__icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.laudos-record__copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.laudos-record__copy strong {
+  color: var(--laudos-navy);
+  font-size: 0.73rem;
+}
+
+.laudos-record__copy small {
+  color: var(--laudos-muted);
+  font-size: 0.63rem;
+  line-height: 1.35;
+}
+
+.laudos-record.is-recording .laudos-record__icon {
+  color: #fff;
+  background: #b84438;
+  transform: scale(1.06);
+}
+
+.laudos-record.is-recording .laudos-record__copy strong {
+  color: #a23930;
+}
+
+.laudos-record.is-recording .laudos-record__copy strong::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 6px 1px 0;
+  background: #c34539;
+  border-radius: 50%;
+  content: "";
+  animation: laudos-record-pulse 1s ease-in-out infinite;
+}
+
+@keyframes laudos-record-pulse {
+  50% { opacity: 0.35; }
+}
+
+.laudos-audio-file {
+  justify-self: start;
+  margin-left: 57px;
+  color: #5d6b75;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.laudos-audio-file:hover {
+  color: var(--laudos-navy);
+}
+
+.laudos-audio-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.laudos-audio-input:focus-visible + .laudos-record-status {
+  outline: 3px solid rgba(13, 56, 97, 0.2);
+  outline-offset: 2px;
+}
+
+.laudos-record-status {
+  min-height: 0;
+  margin: 0 0 0 57px;
+  color: #758087;
+  font-size: 0.59rem;
+  line-height: 1.4;
+}
+
+.laudos-record-status.is-error {
+  color: #963c30;
+}
+
+.laudos-record-status.is-active {
+  color: #a23930;
+  font-weight: 700;
+}
+
+.laudos-upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 10px;
+  background: #f8f9fa;
+  border: 1px solid #e4e9eb;
+  border-radius: 15px;
+  cursor: pointer;
+}
+
+.laudos-upload:hover {
+  background: #fffaf0;
+  border-color: #e3c982;
+}
+
+.laudos-upload__icon {
+  width: 38px;
+  height: 38px;
+}
+
+.laudos-upload > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.laudos-upload strong {
+  color: var(--laudos-navy);
+  font-size: 0.72rem;
+}
+
+.laudos-upload small {
+  color: var(--laudos-muted);
+  font-size: 0.62rem;
+  line-height: 1.35;
+}
+
+.laudos-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.laudos-upload:focus-within {
+  outline: 3px solid rgba(13, 56, 97, 0.2);
+  outline-offset: 2px;
+}
+
+.laudos-file-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.laudos-file-list:empty {
+  display: none;
+}
+
+.laudos-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  background: #f7f8f8;
+  border: 1px solid #e9edef;
+  border-radius: 12px;
+}
+
+.laudos-file img {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.laudos-file__icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  color: var(--laudos-navy);
+  background: var(--laudos-gold-light);
+  border-radius: 9px;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.laudos-file__copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.laudos-file__copy strong,
+.laudos-file__copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.laudos-file__copy strong {
+  color: #364955;
+  font-size: 0.68rem;
+}
+
+.laudos-file__copy span {
+  color: #7a858c;
+  font-size: 0.61rem;
+}
+
+.laudos-human-review {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  color: #52626d;
+  background: #f4f7f8;
+  border: 1px solid #e5ebed;
+  border-radius: 14px;
+}
+
+.laudos-human-review > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  color: var(--laudos-navy);
+  background: #e8f0f4;
+  border-radius: 50%;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.laudos-human-review p {
+  margin: 0;
+  font-size: 0.69rem;
+  line-height: 1.5;
+}
+
+.laudos-form-status {
+  margin: 0;
+  padding: 11px 12px;
+  color: #284f36;
+  background: #edf7ef;
+  border: 1px solid #d6ebda;
+  border-radius: 12px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.laudos-form-status.is-error {
+  color: #843f32;
+  background: #fff3ef;
+  border-color: #efd7cf;
+}
+
+.laudos-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.laudos-button-primary,
+.laudos-button-secondary {
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 13px;
+  font: 800 0.76rem Montserrat, sans-serif;
+  cursor: pointer;
+}
+
+.laudos-button-primary {
+  color: #f1bd3c;
+  background: var(--laudos-navy);
+  border: 1px solid var(--laudos-navy);
+}
+
+.laudos-button-primary:hover {
+  background: #124c79;
+}
+
+.laudos-button-secondary {
+  color: var(--laudos-navy);
+  background: #fff;
+  border: 1px solid #dce3e6;
+}
+
+.laudos-button-secondary:hover {
+  background: #f5f7f8;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (min-width: 760px) {
+  .laudos-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .laudos-shell {
+    padding: 16px 20px 34px;
+  }
+
+  .laudos-header {
+    grid-template-columns: 44px minmax(0, 1fr) 48px;
+    gap: 12px;
+    padding-bottom: 18px;
+  }
+
+  .laudos-back {
+    width: 44px;
+    height: 44px;
+  }
+
+  .laudos-logo {
+    width: 48px;
+    height: 48px;
+    padding: 5px;
+  }
+
+  .laudos-hero {
+    margin-top: 2px;
+    padding: 23px 25px;
+    border-radius: 27px;
+  }
+
+  .laudos-hero > p:last-child {
+    font-size: 0.78rem;
+  }
+
+  .laudos-new {
+    min-height: 47px;
+    margin: 14px 0;
+    font-size: 0.82rem;
+  }
+
+  .laudos-panel {
+    padding: 21px 22px;
+    border-radius: 25px;
+  }
+
+  .laudos-metrics {
+    gap: 9px;
+    margin-top: 16px;
+  }
+
+  .laudos-metric {
+    min-height: 68px;
+    gap: 8px;
+    padding: 9px;
+    border-radius: 19px;
+  }
+
+  .laudos-metric__icon {
+    width: 37px;
+    height: 37px;
+  }
+
+  .laudos-metric__copy span {
+    font-size: 0.64rem;
+  }
+
+  .laudos-metric__copy strong {
+    font-size: 1.02rem;
+  }
+
+  .laudos-list-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 22px;
+  }
+
+  .laudos-filter,
+  .laudos-filter select {
+    width: 100%;
+  }
+
+  .laudos-dialog {
+    width: calc(100% - 16px);
+    max-height: 94vh;
+    border-radius: 20px;
+  }
+
+  .laudos-form {
+    gap: 14px;
+    padding: 19px 16px;
+  }
+
+  .laudos-source,
+  .laudos-uploads {
+    grid-template-columns: 1fr;
+  }
+
+  .laudos-os-lookup {
+    flex-direction: column;
+  }
+
+  .laudos-os-lookup button {
+    width: 100%;
+  }
+
+  .laudos-record-card {
+    grid-template-columns: 1fr;
+  }
+
+  .laudos-audio-file,
+  .laudos-record-status {
+    margin-left: 57px;
+  }
+
+  .laudos-source__option {
+    min-height: 72px;
+  }
+
+  .laudos-form__actions {
+    flex-direction: column-reverse;
+  }
+
+  .laudos-button-primary,
+  .laudos-button-secondary {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .laudos-new {
+    transition: none;
+  }
+}

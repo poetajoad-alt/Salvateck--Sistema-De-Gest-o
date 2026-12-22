@@ -1,3 +1,4 @@
+import { identificarNovoRegistro, exigirNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -2499,6 +2500,7 @@ async function updateExistingBudget(status) {
     }
 
     const currentBudgetData = snapshot.data();
+    exigirNovoCiclo(currentBudgetData);
 
     if (currentBudgetData.ordemId || currentBudgetData.osId) {
       throw new Error("BUDGET_ALREADY_CONVERTED");
@@ -2592,6 +2594,7 @@ async function saveBudget(status) {
           throw new Error("INSPECTION_NOT_FOUND");
         }
 
+        exigirNovoCiclo(inspectionSnapshot.data());
         const inspectionStatus = normalizeText(
           inspectionSnapshot.data().status,
         );
@@ -2641,7 +2644,7 @@ async function saveBudget(status) {
         },
       );
 
-      transaction.set(budgetReference, budgetData);
+      transaction.set(budgetReference, identificarNovoRegistro(budgetData));
 
       if (inspectionReference && inspectionSnapshot) {
         const inspectionData = inspectionSnapshot.data();

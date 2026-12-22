@@ -1,0 +1,57 @@
+name: Integrações - testes de domínio e backend
+on:
+  push:
+    paths:
+      - 'integracoes/**'
+      - '.github/workflows/integracoes-ci.yml'
+  pull_request:
+    paths:
+      - 'integracoes/**'
+      - '.github/workflows/integracoes-ci.yml'
+permissions:
+  contents: read
+jobs:
+  dominio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test integracoes/testes/cobrancas.test.cjs integracoes/testes/laudos.test.cjs integracoes/testes/api.test.cjs integracoes/testes/auth.test.cjs integracoes/testes/storage-privado.test.cjs integracoes/testes/consultas-fiscais.test.cjs
+  banco:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: salvateck_test
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: salvateck_integracoes_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U salvateck_test -d salvateck_integracoes_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: salvateck_integracoes_test
+      PGUSER: salvateck_test
+      PGPASSWORD: ci-only-password
+      SALVATECK_TEST_DB: '1'
+    defaults:
+      run:
+        working-directory: integracoes
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --test testes/nfse-xml.test.cjs
+      - run: npm run test:db

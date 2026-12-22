@@ -1,0 +1,9 @@
+# Opt-in local, em conjunto com docker-compose.firebase.yml. Nenhum upload no startup.
+services:
+  api:
+    environment:
+      FISCAL_STORAGE_BUCKET: ${FISCAL_STORAGE_BUCKET:?Informe o bucket fiscal privado}
+      FISCAL_STORAGE_PROJECT_NUMBER: ${FISCAL_STORAGE_PROJECT_NUMBER:?Informe o numero do projeto Firebase}
+      FISCAL_PRESTADOR_DOCUMENTO: ${FISCAL_PRESTADOR_DOCUMENTO:-}
+      FISCAL_AMBIENTE: ${FISCAL_AMBIENTE:-}
+      FISCAL_WEB_ORIGINS: ${FISCAL_WEB_ORIGINS:-http://127.0.0.1:5500,http://localhost:5500}

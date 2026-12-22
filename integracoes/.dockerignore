@@ -1,0 +1,13 @@
+node_modules
+.env
+.env.*
+secrets
+dados
+backups
+*.p12
+*.pfx
+*.pem
+*.key
+*.dump
+*.sql.gz
+.git

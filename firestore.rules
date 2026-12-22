@@ -229,6 +229,10 @@ service cloud.firestore {
 
     ===================================== */
 
+    function novoCiclo(dados) {
+      return 'versaoFluxo' in dados && dados.versaoFluxo is int && dados.versaoFluxo == 2;
+    }
+
     match /ordens/{ordemId} {
 
                   allow read: if eAdministrador()
@@ -267,7 +271,7 @@ service cloud.firestore {
 
         );
 
-      allow create: if eAdministrador()
+      allow create: if novoCiclo(request.resource.data) && (eAdministrador()
 
         || (
 
@@ -275,6 +279,7 @@ service cloud.firestore {
 
           && request.resource.data.keys().hasOnly([
 
+            "versaoFluxo",
             "id",
 
             "numero",
@@ -537,9 +542,9 @@ service cloud.firestore {
 
             == ordemId
 
-        );
+        ));
 
-      allow update: if (
+      allow update: if novoCiclo(resource.data) && novoCiclo(request.resource.data) && ((
 
           eAdministrador()
 
@@ -693,9 +698,9 @@ service cloud.firestore {
 
           && request.resource.data.atualizadoEm == request.time
 
-        );
+        ));
 
-      allow delete: if eAdministrador()
+      allow delete: if novoCiclo(resource.data) && eAdministrador()
 
         && !("documentoFinal" in resource.data);
 
@@ -915,7 +920,9 @@ service cloud.firestore {
 
         );
 
-      allow create, update, delete: if eAdministrador();
+      allow create: if eAdministrador() && novoCiclo(request.resource.data);
+      allow update: if eAdministrador() && novoCiclo(resource.data) && novoCiclo(request.resource.data);
+      allow delete: if eAdministrador() && novoCiclo(resource.data);
 
     }
 
@@ -927,7 +934,10 @@ service cloud.firestore {
 
     match /financeiro/{lancamentoId} {
 
-      allow read, create, update, delete: if eAdministrador();
+      allow read: if eAdministrador();
+      allow create: if eAdministrador() && novoCiclo(request.resource.data);
+      allow update: if eAdministrador() && novoCiclo(resource.data) && novoCiclo(request.resource.data);
+      allow delete: if eAdministrador() && novoCiclo(resource.data);
 
     }
 
@@ -1139,7 +1149,7 @@ match /orcamentos/{orcamentoId} {
       ]
     );
 
-  allow create: if eAdministrador()
+  allow create: if novoCiclo(request.resource.data) && eAdministrador()
 
     && request.resource.data.status in [
       "rascunho",
@@ -1148,7 +1158,7 @@ match /orcamentos/{orcamentoId} {
 
     && !("respostaCliente" in request.resource.data);
 
-  allow update: if (
+  allow update: if novoCiclo(resource.data) && novoCiclo(request.resource.data) && ((
       eAdministrador()
 
       && !(
@@ -1244,7 +1254,7 @@ match /orcamentos/{orcamentoId} {
             == resource.data.aprovadoEm
         )
       )
-    );
+    ));
 
 }
 
@@ -1284,11 +1294,17 @@ match /{colecao}/{documento}/{resto=**} {
 
   allow read: if acessoAdministrativoGeral();
 
+  function colecaoOperacional() {
+    return colecao in ["ordens", "vistorias", "financeiro", "orcamentos"];
+  }
+
   allow create: if acessoAdministrativoGeral()
+    && !colecaoOperacional()
 
     && !eDocumentoDeOrcamento(request.resource.data);
 
   allow update: if acessoAdministrativoGeral()
+    && !colecaoOperacional()
 
     && !("documentoFinal" in resource.data)
 
@@ -1297,6 +1313,7 @@ match /{colecao}/{documento}/{resto=**} {
     && !eDocumentoDeOrcamento(request.resource.data);
 
   allow delete: if acessoAdministrativoGeral()
+    && !colecaoOperacional()
 
     && !("documentoFinal" in resource.data);
 

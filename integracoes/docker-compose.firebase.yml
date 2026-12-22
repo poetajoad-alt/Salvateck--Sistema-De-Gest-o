@@ -1,0 +1,15 @@
+# Opt-in local: a credencial deve existir fora do repositório.
+# Não usar este override no deploy de produção.
+services:
+  api:
+    environment:
+      FIREBASE_AUTH_ENABLED: "true"
+      FIREBASE_PROJECT_ID: salvateck-app
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/salvateck-firebase.json
+    volumes:
+      - type: bind
+        source: ${SALVATECK_FIREBASE_CREDENTIALS:?Informe o caminho externo da credencial Firebase}
+        target: /run/secrets/salvateck-firebase.json
+        read_only: true
+        bind:
+          create_host_path: false

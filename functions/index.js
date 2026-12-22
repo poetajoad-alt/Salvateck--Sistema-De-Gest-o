@@ -485,6 +485,7 @@ function mapearOcupacaoDaAgenda(snapshot, ordemIgnoradaId = "") {
     }
 
     const ordem = ordemSnapshot.data() || {};
+    if (ordem.versaoFluxo !== 2) continue;
 
     const modoAtendimento = texto(ordem.atendimento?.modo).toLowerCase();
 
@@ -1232,6 +1233,10 @@ exports.criarAgendamentoSeguro = onCall(
           );
         }
 
+        if (vistoriaSnapshot.data()?.versaoFluxo !== 2) {
+          throw new HttpsError("failed-precondition", "Vistoria histórica não pode gerar OS.");
+        }
+
         if (vistoriaSnapshot.data()?.ordemVinculada === true) {
           throw new HttpsError(
             "already-exists",
@@ -1312,7 +1317,7 @@ exports.criarAgendamentoSeguro = onCall(
         { merge: true },
       );
 
-      transaction.set(ordemReference, ordem);
+      transaction.set(ordemReference, { ...ordem, versaoFluxo: 2 });
 
       if (vistoriaReference) {
         transaction.update(vistoriaReference, {
@@ -1924,6 +1929,7 @@ exports.processarLembretesAgenda = onSchedule(
     for (const snapshot of snapshots) {
       for (const ordemSnapshot of snapshot.docs) {
         const ordem = ordemSnapshot.data() || {};
+        if (ordem.versaoFluxo !== 2) continue;
 
         if (texto(ordem.status) !== "agendada") {
           continue;

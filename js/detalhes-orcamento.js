@@ -1,3 +1,4 @@
+import { identificarNovoRegistro, exigirNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -3434,6 +3435,7 @@ async function convertApprovedBudgetToOrder() {
       ...budgetSnapshot.data(),
     };
 
+    exigirNovoCiclo(budget);
     if (budget.ordemId || budget.osId) {
       throw new Error("BUDGET_ALREADY_CONVERTED");
     }
@@ -3555,10 +3557,15 @@ async function convertApprovedBudgetToOrder() {
       atualizadoEm: serverTimestamp(),
     });
 
-    transaction.set(orderReference, orderData);
+    const valorAprovado = budget.investimento?.valorFinal ?? budget.valorFinal;
+    if (typeof valorAprovado !== "number" || !Number.isFinite(valorAprovado) || valorAprovado < 0) {
+      throw new Error("BUDGET_VALUE_INVALID");
+    }
+    transaction.set(orderReference, identificarNovoRegistro({ ...orderData, valorSalvateck: valorAprovado, valorOrcamentoOrigem: valorAprovado }));
 
     if (sourceInspectionReference && sourceInspectionSnapshot) {
       const inspectionData = sourceInspectionSnapshot.data();
+      exigirNovoCiclo(inspectionData);
 
       const updatedChecklist = buildInspectionChecklistWithExecutionOrder(
         inspectionData.checklist,

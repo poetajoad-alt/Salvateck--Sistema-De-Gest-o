@@ -1,3 +1,4 @@
+import { pertenceAoNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -757,6 +758,7 @@ async function loadBudgets() {
     const snapshot = await getDocs(collection(db, "orcamentos"));
 
     budgets = snapshot.docs
+      .filter((d) => pertenceAoNovoCiclo(d.data()))
       .map((documentSnapshot) => ({
         id: documentSnapshot.id,
         ...documentSnapshot.data(),

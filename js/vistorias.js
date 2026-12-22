@@ -1,3 +1,4 @@
+import { pertenceAoNovoCiclo } from "./ciclo-operacional.mjs";
 import "./auth-guard.js";
 
 import {
@@ -383,6 +384,7 @@ async function loadInspectionOrdersFromFirestore() {
     const ordersSnapshot = await getDocs(inspectionsQuery);
 
     inspectionOrders = ordersSnapshot.docs
+      .filter((d) => pertenceAoNovoCiclo(d.data()))
       .map((documentSnapshot) => ({
         id: documentSnapshot.id,
         ...documentSnapshot.data(),
@@ -403,7 +405,7 @@ async function loadInspectionOrdersFromFirestore() {
     getDocs(collection(db, "vistorias")),
   ]);
 
-  const independentInspections = inspectionsSnapshot.docs.map(
+  const independentInspections = inspectionsSnapshot.docs.filter((d) => pertenceAoNovoCiclo(d.data())).map(
     (documentSnapshot, index) =>
       normalizeIndependentInspection(
         {
@@ -426,6 +428,7 @@ async function loadInspectionOrdersFromFirestore() {
   );
 
   const orderInspections = ordersSnapshot.docs
+    .filter((d) => pertenceAoNovoCiclo(d.data()))
     .map((documentSnapshot) => ({
       id: documentSnapshot.id,
       ...documentSnapshot.data(),
