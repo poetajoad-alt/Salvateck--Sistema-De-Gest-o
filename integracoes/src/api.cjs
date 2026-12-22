@@ -3,10 +3,38 @@ const http = require("node:http");
 const { ErroCobranca } = require("./cobrancas/rascunhos.cjs");
 const { ErroLaudo } = require("./laudos/persistencia.cjs");
 async function lerJson(req) {
-  if (!/^application\/json(?:\s*;.*)?$/i.test(req.headers["content-type"] || "")) throw new ErroCobranca(415,"invalid_content_type");
+  if (!/^application\\/json(?:\\s*;.*)?$/i.test(req.headers["content-type"] || "")) throw new ErroCobranca(415,"invalid_content_type");
   const chunks=[]; let size=0;
   for await (const chunk of req) { size+=chunk.length; if(size>16384) throw new ErroCobranca(413,"payload_too_large"); chunks.push(chunk); }
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new ErroCobranca(400,"invalid_request"); }
+}
+async function lerAnexo(req) {
+  const mimeType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+  const limites = {
+    "image/jpeg": 10 * 1024 * 1024, "image/png": 10 * 1024 * 1024, "image/webp": 10 * 1024 * 1024,
+    "audio/webm": 25 * 1024 * 1024, "audio/mp4": 25 * 1024 * 1024,
+    "audio/mpeg": 25 * 1024 * 1024, "audio/ogg": 25 * 1024 * 1024, "audio/wav": 25 * 1024 * 1024,
+  };
+  const limite = limites[mimeType];
+  if (!limite) throw new ErroLaudo(415, "anexo_invalido");
+  const declarado = req.headers["content-length"];
+  if (declarado !== undefined && (!/^\d+$/.test(declarado) || Number(declarado) > limite))
+    throw new ErroLaudo(413, "payload_too_large");
+  const chunks = [];
+  let tamanho = 0;
+  for await (const chunk of req) {
+    tamanho += chunk.length;
+    if (tamanho > limite) throw new ErroLaudo(413, "payload_too_large");
+    chunks.push(chunk);
+  }
+  if (!tamanho) throw new ErroLaudo(400, "anexo_invalido");
+  let nomeOriginal;
+  try { nomeOriginal = decodeURIComponent(String(req.headers["x-file-name"] || "")); }
+  catch { throw new ErroLaudo(400, "anexo_invalido"); }
+  nomeOriginal = nomeOriginal.split(/[\\/]/).pop().trim();
+  if (!nomeOriginal || nomeOriginal.length > 255 || /[\u0000-\u001f\u007f]/.test(nomeOriginal))
+    throw new ErroLaudo(400, "anexo_invalido");
+  return { bytes: Buffer.concat(chunks, tamanho), mimeType, nomeOriginal };
 }
 const { ErroConsulta } = require("./fiscal/consultas.cjs");
 const { ErroValidacaoFiscal } = require("./fiscal/validar-nota.cjs");
@@ -47,7 +75,7 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
       res.writeHead(204, {
         ...corsHeaders,
         "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
-        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type, X-File-Name",
         "Access-Control-Max-Age": "600",
         "Cache-Control": "no-store",
       });
@@ -78,10 +106,11 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
     const listaLaudos = req.method === "GET" && caminho === "/laudos";
     const resumoLaudos = req.method === "GET" && caminho === "/laudos/resumo";
     const buscaOrdemLaudo = req.method === "GET" && caminho === "/laudos/ordens";
+    const anexoLaudo = req.method === "POST" && /^\/laudos\/([1-9][0-9]{0,18})\/anexos$/.exec(caminho);
     const consultaLaudo = req.method === "GET" && /^\/laudos\/([1-9][0-9]{0,18})$/.exec(caminho);
     const editaLaudo = req.method === "PATCH" && /^\/laudos\/([1-9][0-9]{0,18})$/.exec(caminho);
     const criaLaudo = req.method === "POST" && req.url === "/laudos/rascunhos";
-    const rotaLaudo = listaLaudos || resumoLaudos || buscaOrdemLaudo || consultaLaudo || editaLaudo || criaLaudo;
+    const rotaLaudo = listaLaudos || resumoLaudos || buscaOrdemLaudo || consultaLaudo || editaLaudo || criaLaudo || anexoLaudo;
     if (!rotaRascunho && !rotaFiscal && !rotaLaudo && (req.method !== "GET" || !["/health", "/ready", "/auth/me"].includes(req.url)))
       return responder(res, 404, { status: "not_found" });
     if (req.url === "/health") return responder(res, 200, { status: "ok" });
@@ -134,6 +163,10 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
             return responder(res, 200, await laudos.editar(editaLaudo[1], await lerJson(req), sessao.uid));
           }
           if (criaLaudo) return responder(res, 201, await laudos.criar(await lerJson(req), sessao.uid));
+          if (anexoLaudo) {
+            if (query) return responder(res, 400, { status: "invalid_request" });
+            return responder(res, 201, await laudos.adicionarAnexo(anexoLaudo[1], await lerAnexo(req), sessao.uid));
+          }
         } catch (error) {
           if (error instanceof ErroCobranca) return responder(res, error.statusCode, { status: error.message });
           if (error instanceof ErroLaudo) return responder(res, error.statusCode, { status: error.status });
