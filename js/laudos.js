@@ -6,11 +6,20 @@ const sourceInputs = [...document.querySelectorAll('input[name="origemLaudo"]')]
 const osField = document.querySelector("#laudos-os-field");
 const osInput = document.querySelector("#laudos-os-reference");
 const audioInput = document.querySelector("#laudos-audio");
+const recordButton = document.querySelector("#laudos-record");
+const recordLabel = document.querySelector("#laudos-record-label");
+const recordStatus = document.querySelector("#laudos-record-status");
 const photosInput = document.querySelector("#laudos-photos");
 const fileList = document.querySelector("#laudos-file-list");
 const status = document.querySelector("#laudos-form-status");
 
 let photoUrls = [];
+let recordedAudioFile = null;
+let recordingRequested = false;
+let recordingPointerId = null;
+let mediaRecorder = null;
+let mediaStream = null;
+let recordingChunks = [];
 
 function origemAtual() {
   return sourceInputs.find(input => input.checked)?.value || "os";
@@ -65,12 +74,108 @@ function adicionarArquivo(nome, detalhe, imagemUrl = null) {
 function atualizarArquivos() {
   liberarUrls();
   fileList.replaceChildren();
-  const audio = audioInput.files?.[0];
+  const audio = recordedAudioFile || audioInput.files?.[0];
   if (audio) adicionarArquivo(audio.name, `Áudio · ${tamanhoLegivel(audio.size)}`);
   for (const foto of photosInput.files || []) {
     const url = URL.createObjectURL(foto);
     photoUrls.push(url);
     adicionarArquivo(foto.name, `Foto · ${tamanhoLegivel(foto.size)}`, url);
+  }
+}
+
+function atualizarBotaoGravacao(gravando = false) {
+  recordButton.classList.toggle("is-recording", gravando);
+  recordButton.setAttribute("aria-pressed", String(gravando));
+  recordLabel.textContent = gravando ? "Solte para finalizar" : "Segure para falar";
+}
+
+function encerrarMicrofone() {
+  mediaStream?.getTracks().forEach(track => track.stop());
+  mediaStream = null;
+}
+
+async function iniciarGravacao(event) {
+  if (recordingRequested || mediaRecorder?.state === "recording") return;
+  if (event?.type === "pointerdown" && event.button !== 0) return;
+
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    recordStatus.textContent = "A gravação pelo microfone não está disponível neste navegador. Você ainda pode escolher um arquivo de áudio.";
+    recordStatus.classList.add("is-error");
+    return;
+  }
+
+  recordingRequested = true;
+  if (Number.isInteger(event?.pointerId)) {
+    recordingPointerId = event.pointerId;
+    try { recordButton.setPointerCapture(event.pointerId); } catch { /* o botão continua utilizável sem captura */ }
+  }
+  recordStatus.classList.remove("is-error");
+  recordStatus.classList.add("is-active");
+  recordStatus.textContent = "Conectando ao microfone…";
+  recordLabel.textContent = "Preparando microfone…";
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (!recordingRequested) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    mediaStream = stream;
+    const tipo = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]
+      .find(item => MediaRecorder.isTypeSupported?.(item));
+    mediaRecorder = tipo ? new MediaRecorder(stream, { mimeType: tipo }) : new MediaRecorder(stream);
+    recordingChunks = [];
+    mediaRecorder.addEventListener("dataavailable", item => {
+      if (item.data?.size) recordingChunks.push(item.data);
+    });
+    mediaRecorder.addEventListener("stop", () => {
+      const blob = new Blob(recordingChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+      if (blob.size) {
+        const extensao = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+        recordedAudioFile = new File([blob], `relato-de-voz-${Date.now()}.${extensao}`, { type: blob.type });
+        audioInput.value = "";
+        atualizarArquivos();
+        recordStatus.textContent = "Áudio gravado e pronto para a próxima etapa.";
+      } else {
+        recordStatus.textContent = "Não foi possível guardar esta gravação. Tente novamente.";
+        recordStatus.classList.add("is-error");
+      }
+      encerrarMicrofone();
+      mediaRecorder = null;
+      recordingChunks = [];
+      atualizarBotaoGravacao(false);
+      recordStatus.classList.remove("is-active");
+    }, { once: true });
+    mediaRecorder.start();
+    atualizarBotaoGravacao(true);
+    recordStatus.textContent = "Gravando. Solte o botão para encerrar.";
+  } catch {
+    recordingRequested = false;
+    recordingPointerId = null;
+    encerrarMicrofone();
+    atualizarBotaoGravacao(false);
+    recordStatus.classList.remove("is-active");
+    recordStatus.classList.add("is-error");
+    recordStatus.textContent = "Não foi possível acessar o microfone. Confira a permissão do navegador e tente novamente.";
+  }
+}
+
+function finalizarGravacao() {
+  if (!recordingRequested && mediaRecorder?.state !== "recording") return;
+  recordingRequested = false;
+  recordingPointerId = null;
+  if (mediaRecorder?.state === "recording") {
+    recordLabel.textContent = "Finalizando gravação…";
+    recordStatus.textContent = "Finalizando o áudio…";
+    mediaRecorder.stop();
+  } else if (mediaStream) {
+    encerrarMicrofone();
+    atualizarBotaoGravacao(false);
+    recordStatus.classList.remove("is-active");
+  } else {
+    atualizarBotaoGravacao(false);
+    recordStatus.classList.remove("is-active");
+    recordStatus.textContent = "Gravação cancelada.";
   }
 }
 
@@ -91,11 +196,37 @@ sourceInputs.forEach(input => input.addEventListener("change", atualizarOrigem))
 audioInput.addEventListener("change", atualizarArquivos);
 photosInput.addEventListener("change", atualizarArquivos);
 
+recordButton.addEventListener("pointerdown", iniciarGravacao);
+recordButton.addEventListener("pointerup", finalizarGravacao);
+recordButton.addEventListener("pointercancel", finalizarGravacao);
+recordButton.addEventListener("lostpointercapture", finalizarGravacao);
+recordButton.addEventListener("keydown", event => {
+  if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+    event.preventDefault();
+    iniciarGravacao(event);
+  }
+});
+recordButton.addEventListener("keyup", event => {
+  if (event.key === " " || event.key === "Enter") {
+    event.preventDefault();
+    finalizarGravacao();
+  }
+});
+window.addEventListener("blur", finalizarGravacao);
+audioInput.addEventListener("change", () => {
+  if (audioInput.files?.length) {
+    recordedAudioFile = null;
+    recordStatus.classList.remove("is-error", "is-active");
+    recordStatus.textContent = "Arquivo de áudio selecionado.";
+  }
+});
+
 dialog.addEventListener("click", event => {
   if (event.target === dialog) fecharDialog();
 });
 
 dialog.addEventListener("close", () => {
+  finalizarGravacao();
   status.hidden = true;
 });
 
@@ -103,7 +234,7 @@ form.addEventListener("submit", event => {
   event.preventDefault();
   const origem = origemAtual();
   const relato = document.querySelector("#laudos-notes").value.trim();
-  const temAudio = Boolean(audioInput.files?.length);
+  const temAudio = Boolean(recordedAudioFile || audioInput.files?.length);
   const temFotos = Boolean(photosInput.files?.length);
   const temMaterialAvulso = Boolean(relato || temAudio || temFotos);
 
