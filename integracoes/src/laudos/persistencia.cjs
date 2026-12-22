@@ -210,6 +210,7 @@ function criarPersistenciaLaudos(pool, firestore = null, obterStorage = null) {
         [id, arquivo.tipo, nomeOriginal, dados.mimeType, storage.bucket, objeto,
           objetoCriado.geracao, dados.bytes.length, arquivo.sha256],
       );
+      await client.query("UPDATE laudos.documentos SET atualizado_em=now() WHERE id=$1", [id]);
       commitTentado = true;
       await client.query("COMMIT");
       transacao = false;
