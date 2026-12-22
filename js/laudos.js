@@ -33,6 +33,7 @@ const summaryFields = {
 
 let photoUrls = [];
 let ordemSelecionada = null;
+let rascunhoPendente = null;
 let recordedAudioFile = null;
 let recordingRequested = false;
 let recordingPointerId = null;
@@ -62,6 +63,12 @@ async function api(path, options = {}) {
       laudo_unavailable: "O serviço de laudos está indisponível. Tente novamente.",
       material_inicial_ausente: "Informe o relato ou o sistema avaliado para criar um laudo avulso.",
       invalid_request: "Confira os dados informados e tente novamente.",
+      anexo_invalido: "O arquivo não é compatível ou está danificado. Use foto JPG, PNG ou WebP, ou áudio WEBM, MP4, MP3, OGG ou WAV.",
+      payload_too_large: "O arquivo excede o limite permitido: 10 MB por foto e 25 MB por áudio.",
+      limite_anexos: "Este laudo permite até um áudio e cinco fotos.",
+      storage_unavailable: "O armazenamento privado está indisponível. O rascunho foi preservado; tente enviar os anexos novamente.",
+      laudo_nao_editavel: "Este rascunho não está mais aberto para receber anexos.",
+      not_found: "O rascunho não foi encontrado. Atualize a lista e tente novamente.",
     };
     if (response.status === 401) throw new Error(mensagens.unauthenticated);
     if (response.status === 403) throw new Error(mensagens.forbidden);
@@ -391,14 +398,29 @@ dialog.addEventListener("close", () => {
   status.hidden = true;
 });
 
+function anexosSelecionados() {
+  const audio = recordedAudioFile || audioInput.files?.[0] || null;
+  return [...(audio ? [audio] : []), ...Array.from(photosInput.files || [])];
+}
+
+async function enviarAnexo(laudoId, arquivo) {
+  return api(`/laudos/${encodeURIComponent(laudoId)}/anexos`, {
+    method: "POST",
+    headers: {
+      "Content-Type": arquivo.type,
+      "X-File-Name": encodeURIComponent(arquivo.name),
+    },
+    body: arquivo,
+  });
+}
+
 form.addEventListener("submit", async event => {
   event.preventDefault();
   const origem = origemAtual();
   const relato = document.querySelector("#laudos-notes").value.trim();
   const sistemaAvaliado = document.querySelector("#laudos-subject").value.trim();
-  const temAudio = Boolean(recordedAudioFile || audioInput.files?.length);
-  const temFotos = Boolean(photosInput.files?.length);
-  const temMaterialAvulso = Boolean(relato || temAudio || temFotos);
+  const arquivos = anexosSelecionados();
+  const temMaterialAvulso = Boolean(relato || sistemaAvaliado || arquivos.length);
 
   status.classList.remove("is-error");
   status.hidden = false;
@@ -420,8 +442,9 @@ form.addEventListener("submit", async event => {
     searchOsButton.focus();
     return;
   }
-  if (temAudio || temFotos) {
-    status.textContent = "O envio de áudio e fotos ainda não está conectado. Nenhum anexo foi enviado; remova os arquivos para salvar apenas o texto e a OS.";
+  if (arquivos.filter(file => file.type.startsWith("audio/")).length > 1 ||
+      arquivos.filter(file => file.type.startsWith("image/")).length > 5) {
+    status.textContent = "Envie até um áudio e cinco fotos por rascunho.";
     status.classList.add("is-error");
     return;
   }
@@ -431,20 +454,43 @@ form.addEventListener("submit", async event => {
     sistemaAvaliado,
     relato,
     ...(origem === "os" ? { osReferencia: ordemSelecionada.referencia, osFirebaseId: ordemSelecionada.id } : {}),
+    ...(origem === "avulso" && arquivos.length ? { anexosPendentes: true } : {}),
   };
   const submitButton = form.querySelector('button[type="submit"]');
   submitButton.disabled = true;
-  submitButton.textContent = "Salvando…";
+  submitButton.textContent = rascunhoPendente ? "Retomando rascunho…" : "Salvando…";
   try {
-    const salvo = await api("/laudos/rascunhos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    status.textContent = `Rascunho ${salvo.id} salvo. A sugestão de laudo será preparada na próxima etapa.`;
+    let salvo;
+    if (rascunhoPendente) {
+      const atualizacao = { ...payload, versao: rascunhoPendente.versao };
+      delete atualizacao.anexosPendentes;
+      salvo = await api(`/laudos/${encodeURIComponent(rascunhoPendente.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(atualizacao),
+      });
+    } else {
+      salvo = await api("/laudos/rascunhos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    }
+    rascunhoPendente = { id: salvo.id, versao: salvo.versao };
+    for (const arquivo of arquivos) await enviarAnexo(salvo.id, arquivo);
     await carregarLaudos();
+    listStatus.textContent = arquivos.length
+      ? `Rascunho ${salvo.id} salvo com ${arquivos.length} anexo(s).`
+      : `Rascunho ${salvo.id} salvo.`;
+    rascunhoPendente = null;
+    recordedAudioFile = null;
+    form.reset();
+    atualizarOrigem();
+    atualizarArquivos();
+    fecharDialog();
   } catch (error) {
     status.textContent = error.message || "Não foi possível salvar o rascunho.";
+    if (rascunhoPendente) status.textContent += " O rascunho foi mantido; corrija o arquivo ou tente reenviar.";
     status.classList.add("is-error");
   } finally {
     submitButton.disabled = false;
