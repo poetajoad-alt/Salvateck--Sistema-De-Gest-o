@@ -3,7 +3,7 @@ const http = require("node:http");
 const { ErroCobranca } = require("./cobrancas/rascunhos.cjs");
 const { ErroLaudo } = require("./laudos/persistencia.cjs");
 async function lerJson(req) {
-  if (!/^application\\/json(?:\\s*;.*)?$/i.test(req.headers["content-type"] || "")) throw new ErroCobranca(415,"invalid_content_type");
+  if (!/^application\/json(?:\s*;.*)?$/i.test(req.headers["content-type"] || "")) throw new ErroCobranca(415,"invalid_content_type");
   const chunks=[]; let size=0;
   for await (const chunk of req) { size+=chunk.length; if(size>16384) throw new ErroCobranca(413,"payload_too_large"); chunks.push(chunk); }
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new ErroCobranca(400,"invalid_request"); }
