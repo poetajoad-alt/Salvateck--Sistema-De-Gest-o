@@ -463,7 +463,6 @@ form.addEventListener("submit", async event => {
     let salvo;
     if (rascunhoPendente) {
       const atualizacao = { ...payload, versao: rascunhoPendente.versao };
-      delete atualizacao.anexosPendentes;
       salvo = await api(`/laudos/${encodeURIComponent(rascunhoPendente.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
