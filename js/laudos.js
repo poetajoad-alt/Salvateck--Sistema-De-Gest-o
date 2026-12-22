@@ -1,3 +1,6 @@
+import { auth } from "./firebase-config.js";
+
+const API_BASE = String(window.SALVATECK_INTEGRACOES_API || "http://127.0.0.1:3015").replace(/\/+$/, "");
 const botaoNovo = document.querySelector("#laudos-new");
 const dialog = document.querySelector("#laudos-dialog");
 const form = document.querySelector("#laudos-form");
@@ -5,6 +8,8 @@ const closeButtons = [document.querySelector("#laudos-close"), document.querySel
 const sourceInputs = [...document.querySelectorAll('input[name="origemLaudo"]')];
 const osField = document.querySelector("#laudos-os-field");
 const osInput = document.querySelector("#laudos-os-reference");
+const searchOsButton = document.querySelector("#laudos-search-os");
+const osResult = document.querySelector("#laudos-os-result");
 const audioInput = document.querySelector("#laudos-audio");
 const recordButton = document.querySelector("#laudos-record");
 const recordLabel = document.querySelector("#laudos-record-label");
@@ -12,14 +17,135 @@ const recordStatus = document.querySelector("#laudos-record-status");
 const photosInput = document.querySelector("#laudos-photos");
 const fileList = document.querySelector("#laudos-file-list");
 const status = document.querySelector("#laudos-form-status");
+const records = document.querySelector("#laudos-records");
+const empty = document.querySelector("#laudos-empty");
+const listStatus = document.querySelector("#laudos-list-status");
+const statusFilter = document.querySelector("#laudos-status-filter");
 
 let photoUrls = [];
+let ordemSelecionada = null;
 let recordedAudioFile = null;
 let recordingRequested = false;
 let recordingPointerId = null;
 let mediaRecorder = null;
 let mediaStream = null;
 let recordingChunks = [];
+
+async function api(path, options = {}) {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+  const token = await user.getIdToken();
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) },
+    cache: "no-store",
+  });
+  let data = {};
+  try { data = await response.json(); } catch { /* resposta inválida tratada abaixo */ }
+  if (!response.ok) {
+    const mensagens = {
+      unauthenticated: "Sua sessão expirou. Entre novamente.",
+      forbidden: "Sua conta não tem permissão para acessar os laudos.",
+      firestore_unavailable: "Não foi possível consultar as ordens de serviço agora.",
+      os_not_found: "Nenhuma ordem de serviço foi encontrada com essa referência.",
+      os_ambigua: "Há mais de uma OS com essa referência. Use o código exato da ordem.",
+      os_divergente: "A OS mudou durante a consulta. Busque novamente e tente outra vez.",
+      laudo_unavailable: "O serviço de laudos está indisponível. Tente novamente.",
+      material_inicial_ausente: "Informe o relato ou o sistema avaliado para criar um laudo avulso.",
+      invalid_request: "Confira os dados informados e tente novamente.",
+    };
+    if (response.status === 401) throw new Error(mensagens.unauthenticated);
+    if (response.status === 403) throw new Error(mensagens.forbidden);
+    throw new Error(mensagens[data.status] || "Não foi possível concluir a operação. Tente novamente.");
+  }
+  return data;
+}
+
+function statusLabel(value) {
+  return ({
+    rascunho: "Em rascunho",
+    em_processamento: "Em preparação",
+    aguardando_revisao: "Em revisão",
+    aprovado: "Aprovado",
+    emitido: "Emitido",
+    falha: "Falha na preparação",
+    cancelado: "Cancelado",
+  })[value] || "Situação indisponível";
+}
+
+function dataCurta(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Data indisponível" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(date);
+}
+
+async function carregarLaudos() {
+  listStatus.textContent = "Carregando laudos…";
+  records.replaceChildren();
+  empty.hidden = true;
+  try {
+    const statusSelecionado = statusFilter.value === "revisao" ? "aguardando_revisao" : statusFilter.value;
+    const filtro = statusSelecionado === "todos" ? "" : `&status=${encodeURIComponent(statusSelecionado)}`;
+    const resultado = await api(`/laudos?limite=25${filtro}`);
+    const itens = Array.isArray(resultado.itens) ? resultado.itens : [];
+    empty.hidden = itens.length > 0;
+    for (const laudo of itens) {
+      const card = document.createElement("article");
+      card.className = "laudos-record-card";
+      const copy = document.createElement("span");
+      copy.className = "laudos-record-card__copy";
+      const title = document.createElement("strong");
+      title.textContent = laudo.sistemaAvaliado || (laudo.origem === "os" ? `OS ${laudo.osReferencia}` : `Laudo ${laudo.id}`);
+      const detail = document.createElement("span");
+      detail.textContent = `${laudo.origem === "os" ? "Vinculado à OS" : "Avulso"} · Atualizado ${dataCurta(laudo.atualizadoEm)}`;
+      const badge = document.createElement("span");
+      badge.className = "laudos-record-card__status";
+      badge.textContent = statusLabel(laudo.status);
+      copy.append(title, detail);
+      card.append(copy, badge);
+      records.append(card);
+    }
+    listStatus.textContent = itens.length ? `Exibindo ${itens.length} laudo(s) recentes${resultado.temMais ? ". Há outros registros." : "."}` : "";
+  } catch (error) {
+    empty.hidden = true;
+    listStatus.textContent = error.message || "Não foi possível carregar o histórico de laudos.";
+  }
+}
+
+function mostrarResultadoOs(texto, ordem = null, erro = false) {
+  ordemSelecionada = ordem ? { ...ordem, referencia: osInput.value.trim() } : null;
+  osResult.replaceChildren();
+  osResult.classList.toggle("is-error", erro);
+  const title = document.createElement("strong");
+  title.textContent = ordem ? `${ordem.codigo} — ${ordem.titulo}` : texto;
+  osResult.append(title);
+  if (ordem) {
+    const detail = document.createElement("span");
+    detail.textContent = [ordem.status, ordem.condominioNome, ordem.clienteNome, ...(ordem.servicos || [])].filter(Boolean).join(" · ") || "OS localizada";
+    osResult.append(detail);
+  }
+  osResult.hidden = false;
+}
+
+async function buscarOrdem() {
+  const referencia = osInput.value.trim();
+  ordemSelecionada = null;
+  if (!referencia) {
+    mostrarResultadoOs("Informe o código ou número da OS.", null, true);
+    osInput.focus();
+    return;
+  }
+  searchOsButton.disabled = true;
+  searchOsButton.textContent = "Buscando…";
+  try {
+    const resultado = await api(`/laudos/ordens?referencia=${encodeURIComponent(referencia)}`);
+    mostrarResultadoOs("", resultado.ordem);
+  } catch (error) {
+    mostrarResultadoOs(error.message || "Não foi possível localizar a OS.", null, true);
+  } finally {
+    searchOsButton.disabled = false;
+    searchOsButton.textContent = "Buscar OS";
+  }
+}
 
 function origemAtual() {
   return sourceInputs.find(input => input.checked)?.value || "os";
@@ -29,6 +155,8 @@ function atualizarOrigem() {
   const origem = origemAtual();
   osField.hidden = origem !== "os";
   osInput.required = origem === "os";
+  ordemSelecionada = null;
+  osResult.hidden = true;
   document.querySelectorAll("[data-source-card]").forEach(card => {
     card.classList.toggle("is-selected", card.dataset.sourceCard === origem);
   });
@@ -193,6 +321,11 @@ function fecharDialog() {
 botaoNovo.addEventListener("click", abrirDialog);
 closeButtons.forEach(button => button.addEventListener("click", fecharDialog));
 sourceInputs.forEach(input => input.addEventListener("change", atualizarOrigem));
+searchOsButton.addEventListener("click", buscarOrdem);
+osInput.addEventListener("input", () => {
+  ordemSelecionada = null;
+  osResult.hidden = true;
+});
 audioInput.addEventListener("change", atualizarArquivos);
 photosInput.addEventListener("change", atualizarArquivos);
 
@@ -230,10 +363,11 @@ dialog.addEventListener("close", () => {
   status.hidden = true;
 });
 
-form.addEventListener("submit", event => {
+form.addEventListener("submit", async event => {
   event.preventDefault();
   const origem = origemAtual();
   const relato = document.querySelector("#laudos-notes").value.trim();
+  const sistemaAvaliado = document.querySelector("#laudos-subject").value.trim();
   const temAudio = Boolean(recordedAudioFile || audioInput.files?.length);
   const temFotos = Boolean(photosInput.files?.length);
   const temMaterialAvulso = Boolean(relato || temAudio || temFotos);
@@ -252,8 +386,44 @@ form.addEventListener("submit", event => {
     document.querySelector("#laudos-notes").focus();
     return;
   }
+  if (origem === "os" && (!ordemSelecionada || ordemSelecionada.referencia !== osInput.value.trim())) {
+    status.textContent = "Busque e confirme a ordem de serviço antes de salvar o rascunho.";
+    status.classList.add("is-error");
+    searchOsButton.focus();
+    return;
+  }
+  if (temAudio || temFotos) {
+    status.textContent = "O envio de áudio e fotos ainda não está conectado. Nenhum anexo foi enviado; remova os arquivos para salvar apenas o texto e a OS.";
+    status.classList.add("is-error");
+    return;
+  }
 
-  status.textContent = "As informações foram organizadas nesta tela. A geração do rascunho será conectada ao fluxo de laudos na próxima etapa.";
+  const payload = {
+    origem,
+    sistemaAvaliado,
+    relato,
+    ...(origem === "os" ? { osReferencia: ordemSelecionada.referencia, osFirebaseId: ordemSelecionada.id } : {}),
+  };
+  const submitButton = form.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  submitButton.textContent = "Salvando…";
+  try {
+    const salvo = await api("/laudos/rascunhos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    status.textContent = `Rascunho ${salvo.id} salvo. A sugestão de laudo será preparada na próxima etapa.`;
+    await carregarLaudos();
+  } catch (error) {
+    status.textContent = error.message || "Não foi possível salvar o rascunho.";
+    status.classList.add("is-error");
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = "Preparar informações";
+  }
 });
 
 atualizarOrigem();
+statusFilter.addEventListener("change", carregarLaudos);
+if (window.salvateckSessionReady) window.salvateckSessionReady.then(carregarLaudos).catch(() => { listStatus.textContent = "Entre como administrador para consultar os laudos."; });
