@@ -20,11 +20,11 @@ const anexoPublico = a => ({
 });
 
 function validarEntrada(dados, permitirVersao = false) {
-  const permitidos = new Set(["origem", "osReferencia", "osFirebaseId", "sistemaAvaliado", "relato", ...(permitirVersao ? ["versao"] : ["anexosPendentes"])]);
+  const permitidos = new Set(["origem", "osReferencia", "osFirebaseId", "sistemaAvaliado", "relato", ...(permitirVersao ? ["versao", "anexosPendentes"] : ["anexosPendentes"])]);
   if (!dados || typeof dados !== "object" || Array.isArray(dados) ||
       Object.keys(dados).some(chave => !permitidos.has(chave))) throw falha("invalid_request");
   if (!["os", "avulso"].includes(dados.origem) ||
-      (!permitirVersao && dados.anexosPendentes !== undefined && typeof dados.anexosPendentes !== "boolean") ||
+      (dados.anexosPendentes !== undefined && typeof dados.anexosPendentes !== "boolean") ||
       (dados.sistemaAvaliado !== undefined && (typeof dados.sistemaAvaliado !== "string" || dados.sistemaAvaliado.length > 160)) ||
       (dados.relato !== undefined && (typeof dados.relato !== "string" || dados.relato.length > 12000))) throw falha("invalid_request");
   const sistemaAvaliado = String(dados.sistemaAvaliado || "").trim();
