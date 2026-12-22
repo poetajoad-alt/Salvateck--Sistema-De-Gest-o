@@ -159,6 +159,12 @@ const profileConfig = {
         icon: "fileText",
       },
       {
+        title: "Laudos Técnicos",
+        description: "Crie laudos a partir de ordens de serviço, relatos, áudios e fotos.",
+        target: "laudos.html?perfil=admin",
+        icon: "inspection",
+      },
+      {
         title: "Dashboard",
         description: "Acompanhe indicadores operacionais e financeiros.",
         target: "dashboard.html?perfil=admin",

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="auth-checking">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Central de criação e acompanhamento de laudos técnicos da Salvateck" />
+  <meta name="theme-color" content="#d99b16" />
+  <title>Laudos Técnicos | Salvateck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/laudos.css?v=0.1.0" />
+</head>
+<body data-page="laudos" data-profile="admin" data-allowed-roles="admin">
+  <main class="laudos-shell">
+    <header class="laudos-header">
+      <a href="principal.html?perfil=admin" class="laudos-back" aria-label="Voltar ao painel administrativo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+      </a>
+      <div class="laudos-header__copy">
+        <p>SALVATECK</p>
+        <h1>Laudos Técnicos</h1>
+      </div>
+      <a class="laudos-logo" href="principal.html?perfil=admin" aria-label="Voltar ao painel Salvateck">
+        <img src="assets/logo.salvateck.png" alt="Salvateck" />
+      </a>
+    </header>
+
+    <section class="laudos-hero" aria-labelledby="laudos-hero-title">
+      <p class="laudos-kicker">GESTÃO TÉCNICA</p>
+      <h2 id="laudos-hero-title">Central de Laudos</h2>
+      <p>Registros avulsos ou vinculados às ordens de serviço, com revisão do responsável antes da emissão.</p>
+    </section>
+
+    <button type="button" class="laudos-new" id="laudos-new">
+      <span aria-hidden="true">+</span> Criar novo laudo
+    </button>
+
+    <section class="laudos-panel" aria-labelledby="laudos-history-title">
+      <div class="laudos-panel__heading">
+        <p class="laudos-kicker laudos-kicker--dark">HISTÓRICO TÉCNICO</p>
+        <h2 id="laudos-history-title">Laudos e registros</h2>
+        <p>Acompanhe os rascunhos, as revisões e os laudos emitidos.</p>
+      </div>
+
+      <div class="laudos-metrics" aria-label="Resumo dos laudos">
+        <article class="laudos-metric">
+          <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z"></path><path d="M15 3.5V7h3M9 11h6M9 14h6M9 17h4"></path></svg></span>
+          <span class="laudos-metric__copy"><span>Todos</span><strong>—</strong></span>
+        </article>
+        <article class="laudos-metric">
+          <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.5 2"></path></svg></span>
+          <span class="laudos-metric__copy"><span>Em rascunho</span><strong>—</strong></span>
+        </article>
+        <article class="laudos-metric">
+          <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="m8.5 12 2.3 2.3 4.8-5"></path></svg></span>
+          <span class="laudos-metric__copy"><span>Em revisão</span><strong>—</strong></span>
+        </article>
+        <article class="laudos-metric">
+          <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z"></path><path d="M15 3.5V7h3M9 12h6M9 15h6"></path></svg></span>
+          <span class="laudos-metric__copy"><span>Emitidos</span><strong>—</strong></span>
+        </article>
+        <article class="laudos-metric">
+          <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"></rect><path d="M8 5V3.5h8V5M8 10h8M8 14h5"></path></svg></span>
+          <span class="laudos-metric__copy"><span>Vinculados à OS</span><strong>—</strong></span>
+        </article>
+        <article class="laudos-metric">
+          <span class="laudos-metric__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z"></path><path d="M15 3.5V7h3M9 11h6M9 14h6"></path></svg></span>
+          <span class="laudos-metric__copy"><span>Avulsos</span><strong>—</strong></span>
+        </article>
+      </div>
+
+      <div class="laudos-list-heading">
+        <h3>Laudos recentes</h3>
+        <label class="laudos-filter">
+          <span class="sr-only">Filtrar laudos por situação</span>
+          <select id="laudos-status-filter" aria-label="Filtrar laudos por situação">
+            <option value="todos">Todas as situações</option>
+            <option value="rascunho">Em rascunho</option>
+            <option value="revisao">Em revisão</option>
+            <option value="emitido">Emitidos</option>
+          </select>
+        </label>
+      </div>
+      <div class="laudos-empty" id="laudos-empty">
+        <span class="laudos-empty__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z"></path><path d="M15 3.5V7h3M9 11h6M9 14h6M9 17h4"></path></svg></span>
+        <strong>Nenhum laudo por aqui ainda</strong>
+        <span>Quando um laudo for criado, ele aparecerá neste histórico.</span>
+      </div>
+      <p class="laudos-data-note">Os indicadores serão preenchidos quando o histórico de laudos estiver conectado.</p>
+    </section>
+  </main>
+
+  <dialog class="laudos-dialog" id="laudos-dialog" aria-labelledby="laudos-dialog-title">
+    <form class="laudos-form" id="laudos-form">
+      <header class="laudos-dialog__header">
+        <div>
+          <p class="laudos-kicker laudos-kicker--dark">NOVO DOCUMENTO</p>
+          <h2 id="laudos-dialog-title">Começar um laudo</h2>
+        </div>
+        <button class="laudos-dialog__close" type="button" id="laudos-close" aria-label="Fechar">×</button>
+      </header>
+
+      <fieldset class="laudos-source">
+        <legend>Como deseja começar?</legend>
+        <label class="laudos-source__option is-selected" data-source-card="os">
+          <input type="radio" name="origemLaudo" value="os" checked />
+          <span class="laudos-source__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"></rect><path d="M8 5V3.5h8V5M8 10h8M8 14h5"></path></svg></span>
+          <span><strong>A partir de uma OS</strong><small>Use os dados do atendimento como ponto de partida.</small></span>
+        </label>
+        <label class="laudos-source__option" data-source-card="avulso">
+          <input type="radio" name="origemLaudo" value="avulso" />
+          <span class="laudos-source__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z"></path><path d="M15 3.5V7h3M9 11h6M9 14h6M9 17h4"></path></svg></span>
+          <span><strong>Laudo avulso</strong><small>Comece com registros escritos, áudio ou fotos.</small></span>
+        </label>
+      </fieldset>
+
+      <div class="laudos-field" id="laudos-os-field">
+        <label for="laudos-os-reference">Código ou número da OS</label>
+        <input id="laudos-os-reference" name="osReferencia" type="text" maxlength="128" autocomplete="off" placeholder="Informe a referência da ordem de serviço" />
+      </div>
+
+      <div class="laudos-field">
+        <label for="laudos-subject">Local, sistema ou equipamento</label>
+        <input id="laudos-subject" name="sistemaAvaliado" type="text" maxlength="160" placeholder="Ex.: bomba de recalque do bloco A" />
+      </div>
+
+      <div class="laudos-field">
+        <label for="laudos-notes">Relato inicial</label>
+        <textarea id="laudos-notes" name="relato" maxlength="12000" rows="5" placeholder="Registre o que foi observado, os testes realizados e as informações passadas pela equipe. Não precisa escrever em formato de laudo."></textarea>
+        <small>Descreva os fatos disponíveis. Informações ausentes poderão ser sinalizadas para revisão.</small>
+      </div>
+
+      <div class="laudos-uploads">
+        <label class="laudos-upload" for="laudos-audio">
+          <span class="laudos-upload__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v11"></path><path d="m8 10 4 4 4-4"></path><path d="M5 16.5v3h14v-3"></path></svg></span>
+          <span><strong>Adicionar áudio</strong><small>Gravação ou relato da equipe</small></span>
+          <input id="laudos-audio" type="file" accept="audio/*" />
+        </label>
+        <label class="laudos-upload" for="laudos-photos">
+          <span class="laudos-upload__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><circle cx="9" cy="10" r="1.5"></circle><path d="m5 17 4.5-4 3 2 2.5-2 4 4"></path></svg></span>
+          <span><strong>Adicionar fotos</strong><small>Imagens do local, sistema ou equipamento</small></span>
+          <input id="laudos-photos" type="file" accept="image/*" multiple />
+        </label>
+      </div>
+      <div class="laudos-file-list" id="laudos-file-list" aria-live="polite"></div>
+
+      <div class="laudos-human-review">
+        <span aria-hidden="true">✓</span>
+        <p>O conteúdo sugerido será revisado por um responsável antes da emissão. A IA não substitui a avaliação técnica.</p>
+      </div>
+
+      <p class="laudos-form-status" id="laudos-form-status" role="status" aria-live="polite" hidden></p>
+      <footer class="laudos-form__actions">
+        <button type="button" class="laudos-button-secondary" id="laudos-cancel">Cancelar</button>
+        <button type="submit" class="laudos-button-primary">Preparar informações</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/laudos.js?v=0.1.0"></script>
+</body>
+</html>
