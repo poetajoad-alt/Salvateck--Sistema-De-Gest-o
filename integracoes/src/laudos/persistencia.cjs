@@ -1,5 +1,7 @@
 "use strict";
 
+const { validarArquivo } = require("./storage-privado.cjs");
+
 class ErroLaudo extends Error {
   constructor(statusCode, status) {
     super(status);
@@ -12,12 +14,17 @@ const falha = (codigo, http = 400) => new ErroLaudo(http, codigo);
 const idValido = value => typeof value === "string" && /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
 const uidValido = value => typeof value === "string" && value.length >= 1 && value.length <= 128 && value.trim() === value && !/[\/\u0000-\u001f\u007f]/.test(value);
 const statusPermitidos = new Set(["rascunho", "em_processamento", "aguardando_revisao", "aprovado", "emitido", "falha", "cancelado"]);
+const anexoPublico = a => ({
+  id: a.id, tipo: a.tipo, nomeOriginal: a.nomeOriginal, mimeType: a.mimeType,
+  tamanhoBytes: Number(a.tamanhoBytes), criadoEm: a.criadoEm, ...(a.duplicado ? { duplicado: true } : {}),
+});
 
 function validarEntrada(dados, permitirVersao = false) {
-  const permitidos = new Set(["origem", "osReferencia", "osFirebaseId", "sistemaAvaliado", "relato", ...(permitirVersao ? ["versao"] : [])]);
+  const permitidos = new Set(["origem", "osReferencia", "osFirebaseId", "sistemaAvaliado", "relato", ...(permitirVersao ? ["versao"] : ["anexosPendentes"])]);
   if (!dados || typeof dados !== "object" || Array.isArray(dados) ||
       Object.keys(dados).some(chave => !permitidos.has(chave))) throw falha("invalid_request");
   if (!["os", "avulso"].includes(dados.origem) ||
+      (!permitirVersao && dados.anexosPendentes !== undefined && typeof dados.anexosPendentes !== "boolean") ||
       (dados.sistemaAvaliado !== undefined && (typeof dados.sistemaAvaliado !== "string" || dados.sistemaAvaliado.length > 160)) ||
       (dados.relato !== undefined && (typeof dados.relato !== "string" || dados.relato.length > 12000))) throw falha("invalid_request");
   const sistemaAvaliado = String(dados.sistemaAvaliado || "").trim();
@@ -29,7 +36,7 @@ function validarEntrada(dados, permitirVersao = false) {
   } else if (Object.hasOwn(dados, "osReferencia") || Object.hasOwn(dados, "osFirebaseId")) {
     throw falha("invalid_request");
   }
-  if (dados.origem === "avulso" && !sistemaAvaliado && !relato) throw falha("material_inicial_ausente");
+  if (dados.origem === "avulso" && !sistemaAvaliado && !relato && dados.anexosPendentes !== true) throw falha("material_inicial_ausente");
   if (permitirVersao && (!Number.isSafeInteger(dados.versao) || dados.versao < 1)) throw falha("invalid_request");
   return {
     origem: dados.origem,
@@ -58,7 +65,7 @@ function mapearOrdem(snapshot) {
   };
 }
 
-function criarPersistenciaLaudos(pool, firestore = null) {
+function criarPersistenciaLaudos(pool, firestore = null, obterStorage = null) {
   if (typeof pool?.connect !== "function" || typeof pool?.query !== "function") throw new TypeError("Pool PostgreSQL obrigatório");
 
   async function buscarOrdem(referencia) {
@@ -129,6 +136,89 @@ function criarPersistenciaLaudos(pool, firestore = null) {
       return laudo;
     } catch (error) {
       if (transacao) try { await client.query("ROLLBACK"); } catch { /* conexão será descartada */ }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function adicionarAnexo(id, dados, uid) {
+    if (!idValido(id) || !uidValido(uid) || !dados || typeof dados !== "object" ||
+        !Buffer.isBuffer(dados.bytes) || typeof dados.mimeType !== "string" ||
+        typeof dados.nomeOriginal !== "string") throw falha("invalid_request");
+    if (typeof obterStorage !== "function") throw falha("storage_unavailable", 503);
+    let arquivo;
+    try { arquivo = validarArquivo(dados); }
+    catch { throw falha("anexo_invalido", 415); }
+    const nomeOriginal = dados.nomeOriginal.trim();
+    if (!nomeOriginal || nomeOriginal.length > 255 || nomeOriginal.includes("/") || nomeOriginal.includes("\\") || /[\u0000-\u001f\u007f]/.test(nomeOriginal))
+      throw falha("anexo_invalido", 400);
+
+    let storage;
+    try { storage = await obterStorage(); }
+    catch { throw falha("storage_unavailable", 503); }
+    if (!storage || typeof storage.guardar !== "function" || typeof storage.ler !== "function" ||
+        typeof storage.remover !== "function" || typeof storage.bucket !== "string")
+      throw falha("storage_unavailable", 503);
+
+    const objeto = `laudos/v1/${id}/${arquivo.sha256}.${arquivo.extensao}`;
+    const client = await pool.connect();
+    let transacao = false, commitTentado = false, objetoCriado = null;
+    try {
+      await client.query("BEGIN");
+      transacao = true;
+      const { rows: [laudo] } = await client.query(
+        "SELECT status FROM laudos.documentos WHERE id=$1 FOR UPDATE", [id],
+      );
+      if (!laudo) throw falha("not_found", 404);
+      if (laudo.status !== "rascunho") throw falha("laudo_nao_editavel", 409);
+      const { rows: [anterior] } = await client.query(
+        `SELECT id::text AS id,tipo,nome_original AS "nomeOriginal",mime_type AS "mimeType",
+          bucket,objeto_privado AS objeto,geracao,tamanho_bytes::text AS "tamanhoBytes",
+          sha256,criado_em AS "criadoEm"
+         FROM laudos.anexos WHERE laudo_id=$1 AND tipo=$2 AND sha256=$3 LIMIT 1`,
+        [id, arquivo.tipo, arquivo.sha256],
+      );
+      if (anterior) {
+        if (anterior.bucket !== storage.bucket) throw falha("storage_unavailable", 503);
+        try {
+          await storage.ler({ objeto: anterior.objeto, mimeType: anterior.mimeType, digest: anterior.sha256,
+            geracao: anterior.geracao, tamanhoBytes: Number(anterior.tamanhoBytes) });
+        } catch { throw falha("storage_unavailable", 503); }
+        await client.query("COMMIT");
+        transacao = false;
+        return anexoPublico({ ...anterior, duplicado: true });
+      }
+      const { rows: [contagem] } = await client.query(
+        `SELECT COUNT(*) FILTER (WHERE tipo='audio')::int AS audio,
+          COUNT(*) FILTER (WHERE tipo='foto')::int AS fotos
+         FROM laudos.anexos WHERE laudo_id=$1`, [id],
+      );
+      if ((arquivo.tipo === "audio" && Number(contagem.audio) >= 1) ||
+          (arquivo.tipo === "foto" && Number(contagem.fotos) >= 5))
+        throw falha("limite_anexos", 409);
+      objetoCriado = await storage.guardar({
+        objeto, bytes: dados.bytes, mimeType: dados.mimeType, digest: arquivo.sha256,
+      });
+      const { rows: [anexo] } = await client.query(
+        `INSERT INTO laudos.anexos
+          (laudo_id,tipo,nome_original,mime_type,bucket,objeto_privado,geracao,tamanho_bytes,sha256)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         RETURNING id::text AS id,tipo,nome_original AS "nomeOriginal",mime_type AS "mimeType",
+           bucket,objeto_privado AS objeto,geracao,tamanho_bytes::text AS "tamanhoBytes",
+           sha256,criado_em AS "criadoEm"`,
+        [id, arquivo.tipo, nomeOriginal, dados.mimeType, storage.bucket, objeto,
+          objetoCriado.geracao, dados.bytes.length, arquivo.sha256],
+      );
+      commitTentado = true;
+      await client.query("COMMIT");
+      transacao = false;
+      return anexoPublico(anexo);
+    } catch (error) {
+      if (transacao) try { await client.query("ROLLBACK"); } catch { /* conexão será descartada */ }
+      if (objetoCriado?.criado && !commitTentado) {
+        try { await storage.remover(objeto, objetoCriado.geracao); } catch { /* objeto órfão pode ser limpo depois */ }
+      }
       throw error;
     } finally {
       client.release();
@@ -239,7 +329,7 @@ function criarPersistenciaLaudos(pool, firestore = null) {
     }
   }
 
-  return { buscarOrdem, criar, listar, resumo, consultar, editar };
+  return { buscarOrdem, criar, listar, resumo, consultar, editar, adicionarAnexo };
 }
 
 module.exports = { criarPersistenciaLaudos, ErroLaudo, validarEntrada, mapearOrdem };
