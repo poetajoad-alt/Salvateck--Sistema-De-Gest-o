@@ -76,11 +76,12 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
     const listaCobrancas = req.method === "GET" && caminho === "/cobrancas";
     const rotaRascunho = listaCobrancas || consultaRascunho || editarRascunho || cancelarRascunho || (req.method === "POST" && req.url === "/cobrancas/rascunhos");
     const listaLaudos = req.method === "GET" && caminho === "/laudos";
+    const resumoLaudos = req.method === "GET" && caminho === "/laudos/resumo";
     const buscaOrdemLaudo = req.method === "GET" && caminho === "/laudos/ordens";
     const consultaLaudo = req.method === "GET" && /^\/laudos\/([1-9][0-9]{0,18})$/.exec(caminho);
     const editaLaudo = req.method === "PATCH" && /^\/laudos\/([1-9][0-9]{0,18})$/.exec(caminho);
     const criaLaudo = req.method === "POST" && req.url === "/laudos/rascunhos";
-    const rotaLaudo = listaLaudos || buscaOrdemLaudo || consultaLaudo || editaLaudo || criaLaudo;
+    const rotaLaudo = listaLaudos || resumoLaudos || buscaOrdemLaudo || consultaLaudo || editaLaudo || criaLaudo;
     if (!rotaRascunho && !rotaFiscal && !rotaLaudo && (req.method !== "GET" || !["/health", "/ready", "/auth/me"].includes(req.url)))
       return responder(res, 404, { status: "not_found" });
     if (req.url === "/health") return responder(res, 200, { status: "ok" });
@@ -113,6 +114,10 @@ function criarApi({ verificarBanco, autorizarAdministrador = null, consultasFisc
         try {
           if (req.url.length > 2300) return responder(res, 400, { status: "invalid_request" });
           if (listaLaudos) return responder(res, 200, await laudos.listar(query));
+          if (resumoLaudos) {
+            if (query) return responder(res, 400, { status: "invalid_request" });
+            return responder(res, 200, await laudos.resumo());
+          }
           if (buscaOrdemLaudo) {
             const parametros = new URLSearchParams(query);
             if (parametros.size !== 1 || !parametros.has("referencia") || !parametros.get("referencia"))
